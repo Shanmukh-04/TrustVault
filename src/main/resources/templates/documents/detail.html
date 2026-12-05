@@ -1,72 +1,107 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${document.fileName} + ' · TrustVault'">Document · TrustVault</title>
-    <style>
-        body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2933; }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; }
-        th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #e4e7eb; }
-        .flash { padding: .6rem .8rem; border-radius: 6px; margin-bottom: 1rem; }
-        .ok { background: #e3f9e5; } .err { background: #ffe3e3; }
-        .actions { display: flex; gap: .75rem; margin: 1rem 0; }
-        .muted { color: #7b8794; }
-        .danger { color: #ab091e; }
-        form.inline { display: inline; }
-    </style>
-</head>
+<head th:replace="~{fragments/layout :: head(${document.fileName})}"></head>
 <body>
-<p><a th:href="@{/documents}">&larr; My documents</a></p>
-<h1 th:text="${document.fileName}">file</h1>
+<header th:replace="~{fragments/layout :: navbar('documents')}"></header>
+<main id="main" class="page stack">
+    <div>
+        <a class="breadcrumb" th:href="@{/documents}">&larr; Documents</a>
+        <div class="page-header">
+            <div class="file-name">
+                <span th:replace="~{fragments/layout :: fileIcon(${document.fileName})}"></span>
+                <h1 th:text="${document.fileName}">file</h1>
+            </div>
+            <div class="actions">
+                <a class="btn btn-secondary" th:if="${canPreview}"
+                   th:href="@{/documents/{id}/view(id=${document.id})}" target="_blank" rel="noopener">View</a>
+                <a class="btn" th:if="${canDownload}"
+                   th:href="@{/documents/{id}/download(id=${document.id})}">Download</a>
+            </div>
+        </div>
+    </div>
 
-<p class="flash ok" th:if="${message}" th:text="${message}"></p>
-<p class="flash err" th:if="${error}" th:text="${error}"></p>
+    <div class="alert alert-success" role="status" th:if="${message}" th:text="${message}">Done.</div>
+    <div class="alert alert-error" role="alert" th:if="${error}" th:text="${error}">Something went wrong.</div>
 
-<p class="muted">
-    Owner <span th:text="${document.owner.email}"></span> ·
-    <span th:text="${document.sizeBytes}"></span> bytes ·
-    <span th:text="${document.contentType}"></span>
-</p>
+    <section class="card" aria-labelledby="details-title">
+        <div class="card-header"><h2 id="details-title">Details</h2>
+            <span class="badge badge-brand" th:if="${isOwner}">Owner</span>
+            <span class="badge" th:unless="${isOwner}" th:text="${canDownload} ? 'Shared: download' : 'Shared: view only'">Shared</span>
+        </div>
+        <div class="card-body">
+            <dl class="meta">
+                <div><dt>Owner</dt><dd th:text="${document.owner.email}">owner</dd></div>
+                <div><dt>Size</dt><dd><span th:replace="~{fragments/layout :: size(${document.sizeBytes})}"></span></dd></div>
+                <div><dt>Type</dt><dd th:text="${document.contentType}">type</dd></div>
+                <div><dt>Uploaded</dt><dd th:text="${#temporals.format(document.createdAt, 'd MMM yyyy, HH:mm')}">date</dd></div>
+            </dl>
+            <p class="muted small note" th:unless="${canPreview}">This file type cannot be previewed in the browser.</p>
+            <p class="muted small note" th:unless="${canDownload}">You have view-only access, so downloading is turned off.</p>
+        </div>
+    </section>
 
-<div class="actions">
-    <a th:if="${canPreview}" th:href="@{/documents/{id}/view(id=${document.id})}" target="_blank" rel="noopener">View</a>
-    <span th:unless="${canPreview}" class="muted">This file type cannot be previewed in the browser.</span>
-    <a th:if="${canDownload}" th:href="@{/documents/{id}/download(id=${document.id})}">Download</a>
-    <span th:unless="${canDownload}" class="muted">You have view-only access.</span>
-</div>
+    <section class="card" th:if="${canManage}" aria-labelledby="sharing-title">
+        <div class="card-header">
+            <div>
+                <h2 id="sharing-title">Sharing</h2>
+                <p class="muted small">Give a registered user view or download access. Revoking takes effect immediately.</p>
+            </div>
+        </div>
+        <div class="card-body">
+            <form th:action="@{/documents/{id}/shares(id=${document.id})}" method="post" class="form-row">
+                <div class="field grow">
+                    <label for="share-email">Email</label>
+                    <input id="share-email" type="email" name="email" placeholder="colleague@example.com" required>
+                </div>
+                <div class="field">
+                    <label for="share-permission">Access</label>
+                    <select id="share-permission" name="permission">
+                        <option th:each="p : ${permissions}" th:value="${p}"
+                                th:text="${p.name() == 'VIEW'} ? 'Can view' : 'Can view and download'">view</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn">Share</button>
+            </form>
+        </div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(shares)}">
+            <table>
+                <thead><tr><th scope="col">User</th><th scope="col">Access</th><th scope="col" class="hide-sm">Since</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+                <tbody>
+                <tr th:each="s : ${shares}">
+                    <td th:text="${s.grantee.email}"></td>
+                    <td><span class="badge"
+                              th:classappend="${s.permission.name() == 'DOWNLOAD'} ? 'badge-brand'"
+                              th:text="${#strings.toLowerCase(s.permission.name())}">view</span></td>
+                    <td class="hide-sm muted" th:text="${#temporals.format(s.grantedAt, 'd MMM yyyy, HH:mm')}"></td>
+                    <td class="num">
+                        <form class="inline" th:action="@{/documents/{id}/shares/{uid}/revoke(id=${document.id},uid=${s.grantee.id})}" method="post">
+                            <button type="submit" class="btn btn-ghost-danger btn-sm"
+                                    th:attr="aria-label=|Revoke access for ${s.grantee.email}|">Revoke</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="empty" th:if="${#lists.isEmpty(shares)}">
+            <strong>Private</strong>
+            Nobody else can see this document.
+        </div>
+    </section>
 
-<section th:if="${canManage}">
-    <h2>Sharing</h2>
-    <form th:action="@{/documents/{id}/shares(id=${document.id})}" method="post">
-        <input type="email" name="email" placeholder="colleague@example.com" required>
-        <select name="permission">
-            <option th:each="p : ${permissions}" th:value="${p}" th:text="${#strings.toLowerCase(p.name())}"></option>
-        </select>
-        <button type="submit">Share</button>
-    </form>
-
-    <table>
-        <thead><tr><th>User</th><th>Access</th><th>Since</th><th></th></tr></thead>
-        <tbody>
-        <tr th:each="s : ${shares}">
-            <td th:text="${s.grantee.email}"></td>
-            <td th:text="${#strings.toLowerCase(s.permission.name())}"></td>
-            <td th:text="${#temporals.format(s.grantedAt, 'yyyy-MM-dd HH:mm')}"></td>
-            <td>
-                <form class="inline" th:action="@{/documents/{id}/shares/{uid}/revoke(id=${document.id},uid=${s.grantee.id})}" method="post">
-                    <button type="submit">Revoke</button>
-                </form>
-            </td>
-        </tr>
-        <tr th:if="${#lists.isEmpty(shares)}"><td colspan="4" class="muted">Private: nobody else can see this document.</td></tr>
-        </tbody>
-    </table>
-
-    <form th:action="@{/documents/{id}/delete(id=${document.id})}" method="post"
-          onsubmit="return confirm('Delete this document for everyone?');">
-        <button type="submit" class="danger">Delete document</button>
-    </form>
-</section>
+    <section class="card danger-zone" th:if="${canManage}" aria-labelledby="danger-title">
+        <div class="card-header">
+            <div>
+                <h2 id="danger-title">Delete document</h2>
+                <p class="muted small">Removes the file and every share. This cannot be undone.</p>
+            </div>
+            <form th:action="@{/documents/{id}/delete(id=${document.id})}" method="post"
+                  data-confirm="Delete this document for everyone? This cannot be undone.">
+                <button type="submit" class="btn btn-danger">Delete</button>
+            </form>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>
