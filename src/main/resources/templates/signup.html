@@ -1,37 +1,56 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Sign up · TrustVault</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
-</head>
+<head th:replace="~{fragments/layout :: head('Sign up')}"></head>
 <body>
-<main class="card">
-    <h1>TrustVault</h1>
-    <h2>Create an account</h2>
+<main id="main" class="auth">
+    <div class="card auth-card">
+        <div class="auth-brand"><span th:replace="~{fragments/layout :: logo}"></span>TrustVault</div>
+        <h1>Create your account</h1>
+        <p class="lead">Store, share and track your documents securely.</p>
 
-    <form th:action="@{/signup}" th:object="${form}" method="post" novalidate>
-        <label for="name">Name</label>
-        <input id="name" th:field="*{name}" type="text" autocomplete="name" required>
-        <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+        <div class="alert alert-error" role="alert" th:if="${#fields.hasErrors('${form.*}')}">
+            Please fix the highlighted fields.
+        </div>
 
-        <label for="email">Email</label>
-        <input id="email" th:field="*{email}" type="email" autocomplete="email" required>
-        <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+        <form th:action="@{/signup}" th:object="${form}" method="post" novalidate>
+            <div class="field">
+                <label for="name">Full name</label>
+                <input id="name" th:field="*{name}" type="text" autocomplete="name" required
+                       th:errorclass="is-invalid" th:attr="aria-invalid=${#fields.hasErrors('name')}"
+                       aria-describedby="name-error">
+                <p id="name-error" class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+            </div>
+            <div class="field">
+                <label for="email">Email</label>
+                <input id="email" th:field="*{email}" type="email" autocomplete="email" required
+                       placeholder="you@example.com"
+                       th:errorclass="is-invalid" th:attr="aria-invalid=${#fields.hasErrors('email')}"
+                       aria-describedby="email-error">
+                <p id="email-error" class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+            </div>
+            <div class="field">
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" autocomplete="new-password" required
+                       th:classappend="${#fields.hasErrors('password')} ? 'is-invalid'"
+                       th:attr="aria-invalid=${#fields.hasErrors('password')}"
+                       aria-describedby="password-hint password-error">
+                <p id="password-hint" class="hint">8 to 72 characters.</p>
+                <p id="password-error" class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
+            </div>
+            <div class="field">
+                <label for="confirmPassword">Confirm password</label>
+                <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required
+                       th:classappend="${#fields.hasErrors('confirmPassword')} ? 'is-invalid'"
+                       th:attr="aria-invalid=${#fields.hasErrors('confirmPassword')}"
+                       aria-describedby="confirm-error">
+                <p id="confirm-error" class="field-error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></p>
+            </div>
+            <button type="submit" class="btn btn-block">Create account</button>
+        </form>
 
-        <label for="password">Password (8 to 72 characters)</label>
-        <input id="password" name="password" type="password" autocomplete="new-password" required>
-        <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
-
-        <label for="confirmPassword">Confirm password</label>
-        <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required>
-        <p class="field-error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></p>
-
-        <button type="submit">Sign up</button>
-    </form>
-
-    <p>Already have an account? <a th:href="@{/login}">Log in</a></p>
+        <p class="auth-alt">Already have an account? <a th:href="@{/login}">Log in</a></p>
+    </div>
 </main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>
