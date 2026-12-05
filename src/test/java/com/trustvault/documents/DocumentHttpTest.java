@@ -1,14 +1,14 @@
 package com.trustvault.documents;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import java.security.Principal;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.trustvault.entity.SharePermission;
 import com.trustvault.entity.User;
+import com.trustvault.security.TrustVaultUserDetails;
 import com.trustvault.repository.UserRepository;
 import com.trustvault.service.DocumentAuditEvent;
 import com.trustvault.service.DocumentService;
@@ -60,61 +61,61 @@ class DocumentHttpTest {
 
     @Test
     void strangerGuessingTheIdGetsNotFoundOnEveryUrl() throws Exception {
-        mvc.perform(get("/documents/{id}", docId).principal(as(stranger))).andExpect(status().isNotFound());
-        mvc.perform(get("/documents/{id}/view", docId).principal(as(stranger))).andExpect(status().isNotFound());
-        mvc.perform(get("/documents/{id}/download", docId).principal(as(stranger))).andExpect(status().isNotFound());
-        assertThat(mvc.perform(get("/documents/{id}/download", docId).principal(as(stranger)))
+        mvc.perform(get("/documents/{id}", docId).with(user(as(stranger)))).andExpect(status().isNotFound());
+        mvc.perform(get("/documents/{id}/view", docId).with(user(as(stranger)))).andExpect(status().isNotFound());
+        mvc.perform(get("/documents/{id}/download", docId).with(user(as(stranger)))).andExpect(status().isNotFound());
+        assertThat(mvc.perform(get("/documents/{id}/download", docId).with(user(as(stranger))))
                 .andReturn().getResponse().getContentAsString()).doesNotContain("top secret");
     }
 
     @Test
     void strangerPostingManagementFormsDirectlyIsRefusedAndNothingChanges() throws Exception {
-        mvc.perform(post("/documents/{id}/shares", docId).principal(as(stranger))
+        mvc.perform(post("/documents/{id}/shares", docId).with(csrf()).with(user(as(stranger)))
                 .param("email", stranger.getEmail()).param("permission", "DOWNLOAD"))
                 .andExpect(status().isNotFound());
-        mvc.perform(post("/documents/{id}/shares/{uid}/revoke", docId, viewer.getId()).principal(as(stranger)))
+        mvc.perform(post("/documents/{id}/shares/{uid}/revoke", docId, viewer.getId()).with(csrf()).with(user(as(stranger))))
                 .andExpect(status().isNotFound());
-        mvc.perform(post("/documents/{id}/delete", docId).principal(as(stranger)))
+        mvc.perform(post("/documents/{id}/delete", docId).with(csrf()).with(user(as(stranger))))
                 .andExpect(status().isNotFound());
 
-        mvc.perform(get("/documents/{id}/view", docId).principal(as(viewer))).andExpect(status().isOk());
-        mvc.perform(get("/documents/{id}/view", docId).principal(as(owner))).andExpect(status().isOk());
+        mvc.perform(get("/documents/{id}/view", docId).with(user(as(viewer)))).andExpect(status().isOk());
+        mvc.perform(get("/documents/{id}/view", docId).with(user(as(owner)))).andExpect(status().isOk());
     }
 
     @Test
     void viewGranteeCanViewButDownloadIsForbidden() throws Exception {
-        mvc.perform(get("/documents/{id}/view", docId).principal(as(viewer)))
+        mvc.perform(get("/documents/{id}/view", docId).with(user(as(viewer))))
                 .andExpect(status().isOk())
                 .andExpect(content().string("top secret"));
-        mvc.perform(get("/documents/{id}/download", docId).principal(as(viewer)))
+        mvc.perform(get("/documents/{id}/download", docId).with(user(as(viewer))))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void granteeCannotReshareOrDelete() throws Exception {
-        mvc.perform(post("/documents/{id}/shares", docId).principal(as(viewer))
+        mvc.perform(post("/documents/{id}/shares", docId).with(csrf()).with(user(as(viewer)))
                 .param("email", stranger.getEmail()).param("permission", "VIEW"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/documents/{id}/delete", docId).principal(as(viewer)))
+        mvc.perform(post("/documents/{id}/delete", docId).with(csrf()).with(user(as(viewer))))
                 .andExpect(status().isForbidden());
-        mvc.perform(get("/documents/{id}", docId).principal(as(stranger))).andExpect(status().isNotFound());
+        mvc.perform(get("/documents/{id}", docId).with(user(as(stranger)))).andExpect(status().isNotFound());
     }
 
     @Test
     void urlThatWorkedAMinuteAgoFailsRightAfterRevoke() throws Exception {
         String viewUrl = "/documents/" + docId + "/view";
-        mvc.perform(get(viewUrl).principal(as(viewer))).andExpect(status().isOk());
+        mvc.perform(get(viewUrl).with(user(as(viewer)))).andExpect(status().isOk());
 
-        mvc.perform(post("/documents/{id}/shares/{uid}/revoke", docId, viewer.getId()).principal(as(owner)))
+        mvc.perform(post("/documents/{id}/shares/{uid}/revoke", docId, viewer.getId()).with(csrf()).with(user(as(owner))))
                 .andExpect(status().is3xxRedirection());
 
-        mvc.perform(get(viewUrl).principal(as(viewer))).andExpect(status().isNotFound());
-        mvc.perform(get("/documents/{id}", docId).principal(as(viewer))).andExpect(status().isNotFound());
+        mvc.perform(get(viewUrl).with(user(as(viewer)))).andExpect(status().isNotFound());
+        mvc.perform(get("/documents/{id}", docId).with(user(as(viewer)))).andExpect(status().isNotFound());
     }
 
     @Test
     void fileResponsesAreNotCachedAndCannotBeSniffed() throws Exception {
-        mvc.perform(get("/documents/{id}/view", docId).principal(as(viewer)))
+        mvc.perform(get("/documents/{id}/view", docId).with(user(as(viewer))))
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().exists("Content-Security-Policy"));
@@ -124,34 +125,41 @@ class DocumentHttpTest {
     void htmlUploadIsNeverServedInline() throws Exception {
         Long html = documents.upload(owner.getId(),
                 new MockMultipartFile("file", "x.html", "text/html", "<script>alert(1)</script>".getBytes())).getId();
-        mvc.perform(get("/documents/{id}/view", html).principal(as(owner)))
+        mvc.perform(get("/documents/{id}/view", html).with(user(as(owner))))
                 .andExpect(status().isUnsupportedMediaType());
-        mvc.perform(get("/documents/{id}/download", html).principal(as(owner)))
+        mvc.perform(get("/documents/{id}/download", html).with(user(as(owner))))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment")));
     }
 
     @Test
     void uploadIsPrivateAndListsOnlyShowWhatIsYours() throws Exception {
-        mvc.perform(multipart("/documents")
+        mvc.perform(multipart("/documents").with(csrf())
                 .file(new MockMultipartFile("file", "mine.txt", "text/plain", "x".getBytes()))
-                .principal(as(stranger)))
+                .with(user(as(stranger))))
                 .andExpect(status().is3xxRedirection());
 
-        String ownerPage = mvc.perform(get("/documents").principal(as(owner))).andReturn().getResponse().getContentAsString();
-        String strangerPage = mvc.perform(get("/documents").principal(as(stranger))).andReturn().getResponse().getContentAsString();
+        String ownerPage = mvc.perform(get("/documents").with(user(as(owner)))).andReturn().getResponse().getContentAsString();
+        String strangerPage = mvc.perform(get("/documents").with(user(as(stranger)))).andReturn().getResponse().getContentAsString();
         assertThat(ownerPage).contains("plan.txt").doesNotContain("mine.txt");
         assertThat(strangerPage).contains("mine.txt").doesNotContain("plan.txt");
     }
 
     @Test
+    void ownerPostWithoutCsrfTokenIsRefusedAndShareStaysInPlace() throws Exception {
+        mvc.perform(post("/documents/{id}/shares/{uid}/revoke", docId, viewer.getId()).with(user(as(owner))))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/documents/{id}/view", docId).with(user(as(viewer)))).andExpect(status().isOk());
+    }
+
+    @Test
     void notSignedInIsRefused() throws Exception {
-        mvc.perform(get("/documents/{id}/view", docId)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/documents/{id}/view", docId)).andExpect(status().is3xxRedirection());
     }
 
     @Test
     void deniedAttemptIsRecordedForTheOwnersTrail() throws Exception {
-        mvc.perform(get("/documents/{id}/download", docId).principal(as(stranger))).andExpect(status().isNotFound());
+        mvc.perform(get("/documents/{id}/download", docId).with(user(as(stranger)))).andExpect(status().isNotFound());
 
         assertThat(events.stream(DocumentAuditEvent.class)).singleElement().satisfies(e -> {
             assertThat(e.outcome()).isEqualTo(DocumentAuditEvent.Outcome.DENIED);
@@ -161,7 +169,7 @@ class DocumentHttpTest {
         });
     }
 
-    private static Principal as(User user) {
-        return user::getEmail;
+    private static TrustVaultUserDetails as(User user) {
+        return new TrustVaultUserDetails(user);
     }
 }

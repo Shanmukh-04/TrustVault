@@ -1,7 +1,6 @@
 package com.trustvault.web;
 
 import java.nio.charset.StandardCharsets;
-import java.security.Principal;
 import java.util.List;
 
 import org.springframework.http.CacheControl;
@@ -9,6 +8,7 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,6 +29,7 @@ import com.trustvault.service.FileNames;
 import com.trustvault.service.InvalidShareException;
 import com.trustvault.service.InvalidUploadException;
 import com.trustvault.service.SharingService;
+import com.trustvault.security.TrustVaultUserDetails;
 import com.trustvault.service.StoredFile;
 
 /**
@@ -44,28 +45,26 @@ public class DocumentController {
     private final DocumentService documentService;
     private final SharingService sharingService;
     private final DocumentAccessService access;
-    private final CurrentUser currentUser;
 
     public DocumentController(DocumentService documentService, SharingService sharingService,
-            DocumentAccessService access, CurrentUser currentUser) {
+            DocumentAccessService access) {
         this.documentService = documentService;
         this.sharingService = sharingService;
         this.access = access;
-        this.currentUser = currentUser;
     }
 
     @GetMapping
-    public String list(Principal principal, Model model) {
-        Long me = currentUser.requireId(principal);
+    public String list(@AuthenticationPrincipal TrustVaultUserDetails principal, Model model) {
+        Long me = principal.getUserId();
         model.addAttribute("owned", documentService.listOwned(me));
         model.addAttribute("shared", documentService.listSharedWith(me));
         return "documents/list";
     }
 
     @PostMapping
-    public String upload(@RequestParam("file") MultipartFile file, Principal principal,
+    public String upload(@RequestParam("file") MultipartFile file, @AuthenticationPrincipal TrustVaultUserDetails principal,
             RedirectAttributes redirect) {
-        Long me = currentUser.requireId(principal);
+        Long me = principal.getUserId();
         try {
             Document document = documentService.upload(me, file);
             redirect.addFlashAttribute("message", "Uploaded " + document.getFileName() + ".");
@@ -77,8 +76,8 @@ public class DocumentController {
     }
 
     @GetMapping("/{id}")
-    public String detail(@PathVariable Long id, Principal principal, Model model) {
-        Long me = currentUser.requireId(principal);
+    public String detail(@PathVariable Long id, @AuthenticationPrincipal TrustVaultUserDetails principal, Model model) {
+        Long me = principal.getUserId();
         Document document = documentService.getForDetails(id, me);
         boolean canManage = access.can(id, me, DocumentAction.SHARE);
         List<Share> shares = canManage ? sharingService.listShares(id, me) : List.of();
@@ -94,22 +93,22 @@ public class DocumentController {
     }
 
     @GetMapping("/{id}/view")
-    public ResponseEntity<byte[]> view(@PathVariable Long id, Principal principal) {
-        StoredFile file = documentService.openForView(id, currentUser.requireId(principal));
+    public ResponseEntity<byte[]> view(@PathVariable Long id, @AuthenticationPrincipal TrustVaultUserDetails principal) {
+        StoredFile file = documentService.openForView(id, principal.getUserId());
         return fileResponse(file, ContentDisposition.inline());
     }
 
     @GetMapping("/{id}/download")
-    public ResponseEntity<byte[]> download(@PathVariable Long id, Principal principal) {
-        StoredFile file = documentService.openForDownload(id, currentUser.requireId(principal));
+    public ResponseEntity<byte[]> download(@PathVariable Long id, @AuthenticationPrincipal TrustVaultUserDetails principal) {
+        StoredFile file = documentService.openForDownload(id, principal.getUserId());
         return fileResponse(file, ContentDisposition.attachment());
     }
 
     @PostMapping("/{id}/shares")
     public String share(@PathVariable Long id, @RequestParam("email") String email,
-            @RequestParam("permission") SharePermission permission, Principal principal,
+            @RequestParam("permission") SharePermission permission, @AuthenticationPrincipal TrustVaultUserDetails principal,
             RedirectAttributes redirect) {
-        Long me = currentUser.requireId(principal);
+        Long me = principal.getUserId();
         try {
             Share share = sharingService.share(id, me, email, permission);
             redirect.addFlashAttribute("message", "Shared with " + share.getGrantee().getEmail()
@@ -121,9 +120,9 @@ public class DocumentController {
     }
 
     @PostMapping("/{id}/shares/{granteeId}/revoke")
-    public String revoke(@PathVariable Long id, @PathVariable Long granteeId, Principal principal,
+    public String revoke(@PathVariable Long id, @PathVariable Long granteeId, @AuthenticationPrincipal TrustVaultUserDetails principal,
             RedirectAttributes redirect) {
-        Long me = currentUser.requireId(principal);
+        Long me = principal.getUserId();
         try {
             sharingService.revoke(id, me, granteeId);
             redirect.addFlashAttribute("message", "Access revoked.");
@@ -134,8 +133,8 @@ public class DocumentController {
     }
 
     @PostMapping("/{id}/delete")
-    public String delete(@PathVariable Long id, Principal principal, RedirectAttributes redirect) {
-        documentService.delete(id, currentUser.requireId(principal));
+    public String delete(@PathVariable Long id, @AuthenticationPrincipal TrustVaultUserDetails principal, RedirectAttributes redirect) {
+        documentService.delete(id, principal.getUserId());
         redirect.addFlashAttribute("message", "Document deleted.");
         return "redirect:/documents";
     }
