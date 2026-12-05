@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -54,8 +55,15 @@ class AuthFlowTests {
     @Autowired
     ApplicationEvents events;
 
+    @Autowired
+    JdbcTemplate jdbc;
+
     @BeforeEach
     void cleanUsers() {
+        // Other test classes share this database; documents and shares point at users.
+        jdbc.update("DELETE FROM shares");
+        jdbc.update("DELETE FROM document_contents");
+        jdbc.update("DELETE FROM documents");
         users.deleteAll();
     }
 
