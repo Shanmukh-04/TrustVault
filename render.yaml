@@ -1,0 +1,22 @@
+# Render Blueprint: one free Docker web service. Secrets are entered in the Render
+# dashboard (sync: false), never stored here.
+services:
+  - type: web
+    name: trustvault
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: AUDIT_HMAC_KEY
+        sync: false
+      - key: COOKIE_SECURE
+        value: "true"
