@@ -30,6 +30,7 @@ No secret is stored in the repository. `application.properties` only contains `$
 | `COOKIE_SECURE` | no | Set `true` behind HTTPS (production) so the session cookie is `Secure` |
 | `PORT` | no | HTTP port, default 8080 |
 | `SHOW_SQL` | no | `true` to log SQL |
+| `AUDIT_HMAC_KEY` | yes in production | Secret for the audit hash chain. Set once, never change (see Audit log) |
 
 ## Accounts and sessions
 
@@ -93,8 +94,7 @@ lookup, while its row stays so audit entries still point at a real id.
 
 Each successful upload, view, download, share, revoke and delete publishes
 exactly one `DocumentAuditEvent` inside its transaction. Refused attempts are
-published with outcome `DENIED` from `DocumentExceptionHandler`. The audit log
-module records them.
+published with outcome `DENIED` from `DocumentExceptionHandler`. `DocumentAuditBridge` passes each event to `AuditService` (see Audit log below).
 
 ### Tests
 
@@ -105,3 +105,13 @@ module records them.
 `DocumentAccessTest` checks the rules at service level and `DocumentHttpTest`
 attacks them over HTTP as a signed-in stranger, a view-only user and a former
 grantee. Tests use an in-memory H2 database in MySQL mode.
+
+## Audit log
+
+Every security-relevant action writes exactly one row to `audit_log` through `AuditService.record(AuditEvent)`. Rows are hash-chained with HMAC-SHA256, and MySQL triggers refuse any `UPDATE` or `DELETE`. Owners read the log for their documents at `/audit`; admins see everything plus a live chain check. See THREATS.md (G5) for the design and the tests.
+
+Configuration needed in every real deployment:
+- `AUDIT_HMAC_KEY`: a long random secret (for example `openssl rand -hex 32`). Changing it later makes old rows fail verification, so set it once and keep it.
+- MySQL with binary logging (most hosted MySQL) only lets a non-SUPER user create triggers when `log_bin_trust_function_creators=1`. Set it in the host's parameter settings before the first start, or Flyway's audit migration fails.
+
+Tests: `mvn test`. `AuditLogMySqlTest` runs against a throwaway MySQL in Docker and is skipped when Docker is not running.

@@ -38,19 +38,13 @@ public class AuditService {
     private final AuditHasher hasher;
     private final JdbcTemplate jdbc;
     private final UserRepository users;
-    private final Clock clock;
+    private final Clock clock = Clock.systemUTC();
 
     public AuditService(AuditEntryRepository entries, AuditHasher hasher, JdbcTemplate jdbc, UserRepository users) {
-        this(entries, hasher, jdbc, users, Clock.systemUTC());
-    }
-
-    AuditService(AuditEntryRepository entries, AuditHasher hasher, JdbcTemplate jdbc, UserRepository users,
-            Clock clock) {
         this.entries = entries;
         this.hasher = hasher;
         this.jdbc = jdbc;
         this.users = users;
-        this.clock = clock;
     }
 
     /**

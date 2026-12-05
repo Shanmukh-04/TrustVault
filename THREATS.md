@@ -1,7 +1,7 @@
 # THREATS
 
 Ways in that were considered, what stops each one, and the test that proves it.
-Accounts and login (A), then document access and revoke (T). Audit threats are added by the audit work.
+Accounts and login (A), then document access and revoke (T). Audit-trail threats (L) are at the end.
 
 ## Accounts and login (A)
 
@@ -56,3 +56,24 @@ check rather than pass by accident.
 - Revoke stops future access. A user who was allowed to download a file before
   the revoke may still have their own copy.
 - Sharing by email tells the owner whether an account with that email exists.
+
+## Audit trail (L): G5, complete and tamper-evident
+Code: `src/main/java/com/trustvault/audit/`, migration `src/main/resources/db/migration/mysql/V2026.12.05.1__create_audit_log.sql`.
+Tests: `AuditLogMySqlTest` (real MySQL 8.4 via Testcontainers, needs Docker) and `AuditLogH2Test` run the same cases from `AbstractAuditLogTest`; `AuditHasherTest` covers the hash itself.
+
+| # | How someone could try it | What stops it | Test that proves it |
+|---|---|---|---|
+| L1 | Edit or delete a log row through the app | No endpoint writes to the log except `AuditService.record`. `AuditEntryRepository` extends `Repository` (only `save`, no delete/update), and `AuditEntry` is `@Immutable` with no setters. | `auditPageRequiresLoginAndHidesOtherOwnersRows` (page is read-only); there is no write route to test against |
+| L2 | Run `UPDATE` / `DELETE` on `audit_log` with SQL (e.g. a future bug or SQL injection elsewhere) | MySQL `BEFORE UPDATE` / `BEFORE DELETE` triggers raise `SIGNAL SQLSTATE '45000'` | `databaseRejectsUpdate`, `databaseRejectsDelete` |
+| L3 | Someone with DB admin rights drops the triggers and edits a row | Each row stores `entry_hash = HMAC-SHA256(key, prev_hash + all fields)`. `verifyChain()` recomputes every hash; an edit breaks that row's hash. The key lives only in `AUDIT_HMAC_KEY`, so a DB-only attacker cannot recompute a valid chain. | `editingARowBehindTheAppsBackIsDetected` |
+| L4 | Delete a row in the middle of the log | The next row's `prev_hash` no longer matches, and `seq` has a gap | covered by the chain walk in `verifyChain()`; `deletingTheNewestRowIsDetected` covers the harder case below |
+| L5 | Delete the newest rows (no "next row" to notice) | `audit_chain_head` stores the last seq and hash; verification compares the end of the chain to it. A trigger only lets the head advance by exactly one and forbids deleting it. | `deletingTheNewestRowIsDetected`, `chainHeadCannotBeRolledBackOrDeleted` |
+| L6 | Two requests at once fork the chain (both link to the same previous row) | `record()` takes `SELECT ... FOR UPDATE` on the chain head, so writers queue | `concurrentWritersNeverForkTheChain` (80 writes on 8 threads, chain still verifies) |
+| L7 | An action happens but its row is lost, or a row exists for an action that failed | `record()` joins the caller's transaction: if the audit insert fails the action rolls back, and if the action fails its row rolls back too | `auditRowRollsBackWithTheActionThatFailed` |
+| L8 | Logins not recorded | `AuthenticationAuditListener` writes one row per Spring Security success or failure event; failed logins store only the typed email, never the password | `loginSuccessAndFailureEachWriteOneRowWithoutThePassword` |
+| L9 | Read someone else's audit trail by naming their document id | Owners only get rows where `document_owner_id` is their own id; a `documentId` filter is added on top of that, never instead of it. Admins see all. | `ownerSeesOnlyRowsAboutTheirOwnDocuments`, `adminSeesEverything`, `auditPageRequiresLoginAndHidesOtherOwnersRows` |
+| L10 | Shift text between fields so two different rows hash the same | Fields are serialised as `length:value|`, so boundaries cannot move | `AuditHasherTest.fieldBoundariesCannotBeShiftedToForgeACollision` |
+
+Known limits (stated honestly):
+- `TRUNCATE` and `DROP` skip row triggers. The app's DB user in production should not have `DROP` (which `TRUNCATE` needs) or `TRIGGER`; schema changes run with a separate migration user. If both the database and `AUDIT_HMAC_KEY` are compromised, an attacker could rewrite the whole chain; keeping the key outside the database is what makes that two separate breaches.
+- Timestamps come from the app server clock, not a trusted time source.
