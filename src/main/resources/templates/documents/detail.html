@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${document.fileName} + ' · TrustVault'">Document · TrustVault</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2933; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; }
+        th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #e4e7eb; }
+        .flash { padding: .6rem .8rem; border-radius: 6px; margin-bottom: 1rem; }
+        .ok { background: #e3f9e5; } .err { background: #ffe3e3; }
+        .actions { display: flex; gap: .75rem; margin: 1rem 0; }
+        .muted { color: #7b8794; }
+        .danger { color: #ab091e; }
+        form.inline { display: inline; }
+    </style>
+</head>
+<body>
+<p><a th:href="@{/documents}">&larr; My documents</a></p>
+<h1 th:text="${document.fileName}">file</h1>
+
+<p class="flash ok" th:if="${message}" th:text="${message}"></p>
+<p class="flash err" th:if="${error}" th:text="${error}"></p>
+
+<p class="muted">
+    Owner <span th:text="${document.owner.email}"></span> ·
+    <span th:text="${document.sizeBytes}"></span> bytes ·
+    <span th:text="${document.contentType}"></span>
+</p>
+
+<div class="actions">
+    <a th:if="${canPreview}" th:href="@{/documents/{id}/view(id=${document.id})}" target="_blank" rel="noopener">View</a>
+    <span th:unless="${canPreview}" class="muted">This file type cannot be previewed in the browser.</span>
+    <a th:if="${canDownload}" th:href="@{/documents/{id}/download(id=${document.id})}">Download</a>
+    <span th:unless="${canDownload}" class="muted">You have view-only access.</span>
+</div>
+
+<section th:if="${canManage}">
+    <h2>Sharing</h2>
+    <form th:action="@{/documents/{id}/shares(id=${document.id})}" method="post">
+        <input type="email" name="email" placeholder="colleague@example.com" required>
+        <select name="permission">
+            <option th:each="p : ${permissions}" th:value="${p}" th:text="${#strings.toLowerCase(p.name())}"></option>
+        </select>
+        <button type="submit">Share</button>
+    </form>
+
+    <table>
+        <thead><tr><th>User</th><th>Access</th><th>Since</th><th></th></tr></thead>
+        <tbody>
+        <tr th:each="s : ${shares}">
+            <td th:text="${s.grantee.email}"></td>
+            <td th:text="${#strings.toLowerCase(s.permission.name())}"></td>
+            <td th:text="${#temporals.format(s.grantedAt, 'yyyy-MM-dd HH:mm')}"></td>
+            <td>
+                <form class="inline" th:action="@{/documents/{id}/shares/{uid}/revoke(id=${document.id},uid=${s.grantee.id})}" method="post">
+                    <button type="submit">Revoke</button>
+                </form>
+            </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(shares)}"><td colspan="4" class="muted">Private: nobody else can see this document.</td></tr>
+        </tbody>
+    </table>
+
+    <form th:action="@{/documents/{id}/delete(id=${document.id})}" method="post"
+          onsubmit="return confirm('Delete this document for everyone?');">
+        <button type="submit" class="danger">Delete document</button>
+    </form>
+</section>
+</body>
+</html>

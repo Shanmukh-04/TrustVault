@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${title} + ' · TrustVault'">Error · TrustVault</title>
+    <style>body { font-family: system-ui, sans-serif; max-width: 640px; margin: 3rem auto; padding: 0 1rem; color: #1f2933; }</style>
+</head>
+<body>
+<h1 th:text="${status} + ' · ' + ${title}">Error</h1>
+<p th:text="${message}"></p>
+<p><a th:href="@{/documents}">Back to my documents</a></p>
+</body>
+</html>

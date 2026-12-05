@@ -89,6 +89,10 @@ public class DocumentService {
     @Transactional
     public StoredFile openForView(Long documentId, Long userId) {
         Document document = access.requireAccess(documentId, userId, DocumentAction.VIEW);
+        if (!FileNames.isInlineSafe(document.getContentType())) {
+            // Serving e.g. text/html inline would run script in our origin.
+            throw new PreviewNotAvailableException();
+        }
         StoredFile file = load(document);
         events.publishEvent(DocumentAuditEvent.success(DocumentAuditEvent.Action.VIEW, userId, documentId,
                 document.getOwner().getId(), null, null));
