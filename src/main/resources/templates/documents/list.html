@@ -1,60 +1,95 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>My documents · TrustVault</title>
-    <style>
-        body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2933; }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 2rem; }
-        th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #e4e7eb; }
-        .flash { padding: .6rem .8rem; border-radius: 6px; margin-bottom: 1rem; }
-        .ok { background: #e3f9e5; } .err { background: #ffe3e3; }
-        header { display: flex; justify-content: space-between; align-items: center; }
-        .muted { color: #7b8794; }
-    </style>
-</head>
+<head th:replace="~{fragments/layout :: head('Documents')}"></head>
 <body>
-<header>
-    <h1>TrustVault</h1>
-    <a th:href="@{/audit}">Audit log</a>
-    <form th:action="@{/logout}" method="post"><button type="submit">Log out</button></form>
-</header>
+<header th:replace="~{fragments/layout :: navbar('documents')}"></header>
+<main id="main" class="page stack">
+    <div class="page-header">
+        <div>
+            <h1>Documents</h1>
+            <p class="muted">Your files and the files other people have shared with you.</p>
+        </div>
+    </div>
 
-<p class="flash ok" th:if="${message}" th:text="${message}"></p>
-<p class="flash err" th:if="${error}" th:text="${error}"></p>
+    <div class="alert alert-success" role="status" th:if="${message}" th:text="${message}">Done.</div>
+    <div class="alert alert-error" role="alert" th:if="${error}" th:text="${error}">Something went wrong.</div>
 
-<h2>Upload a document</h2>
-<form th:action="@{/documents}" method="post" enctype="multipart/form-data">
-    <input type="file" name="file" required>
-    <button type="submit">Upload</button>
-    <span class="muted">Up to 10 MB. Only you can see it until you share it.</span>
-</form>
+    <section class="card" aria-labelledby="upload-title">
+        <div class="card-header">
+            <div>
+                <h2 id="upload-title">Upload a document</h2>
+                <p class="muted small">Up to 10 MB. Only you can see it until you share it.</p>
+            </div>
+        </div>
+        <div class="card-body">
+            <form th:action="@{/documents}" method="post" enctype="multipart/form-data" class="dropzone">
+                <label for="file" class="sr-only">File to upload</label>
+                <input id="file" type="file" name="file" required>
+                <button type="submit" class="btn">Upload</button>
+            </form>
+        </div>
+    </section>
 
-<h2>My documents</h2>
-<table>
-    <thead><tr><th>Name</th><th>Size</th><th>Uploaded</th></tr></thead>
-    <tbody>
-    <tr th:each="d : ${owned}">
-        <td><a th:href="@{/documents/{id}(id=${d.id})}" th:text="${d.fileName}">file</a></td>
-        <td th:text="${d.sizeBytes} + ' bytes'"></td>
-        <td th:text="${#temporals.format(d.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
-    </tr>
-    <tr th:if="${#lists.isEmpty(owned)}"><td colspan="3" class="muted">You have not uploaded anything yet.</td></tr>
-    </tbody>
-</table>
+    <section class="card" aria-labelledby="owned-title">
+        <div class="card-header">
+            <h2 id="owned-title">My documents</h2>
+            <span class="badge" th:text="${#lists.size(owned)}">0</span>
+        </div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(owned)}">
+            <table>
+                <thead><tr><th scope="col">Name</th><th scope="col" class="num">Size</th><th scope="col" class="hide-sm">Uploaded</th></tr></thead>
+                <tbody>
+                <tr th:each="d : ${owned}">
+                    <td>
+                        <a class="file-name" th:href="@{/documents/{id}(id=${d.id})}">
+                            <span th:replace="~{fragments/layout :: fileIcon(${d.fileName})}"></span>
+                            <span th:text="${d.fileName}">file</span>
+                        </a>
+                    </td>
+                    <td class="num"><span th:replace="~{fragments/layout :: size(${d.sizeBytes})}"></span></td>
+                    <td class="hide-sm muted" th:text="${#temporals.format(d.createdAt, 'd MMM yyyy, HH:mm')}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="empty" th:if="${#lists.isEmpty(owned)}">
+            <span th:replace="~{fragments/layout :: emptyIcon}"></span>
+            <strong>No documents yet</strong>
+            Upload your first file above. It stays private until you share it.
+        </div>
+    </section>
 
-<h2>Shared with me</h2>
-<table>
-    <thead><tr><th>Name</th><th>Owner</th><th>Access</th></tr></thead>
-    <tbody>
-    <tr th:each="s : ${shared}">
-        <td><a th:href="@{/documents/{id}(id=${s.document.id})}" th:text="${s.document.fileName}">file</a></td>
-        <td th:text="${s.document.owner.email}"></td>
-        <td th:text="${#strings.toLowerCase(s.permission.name())}"></td>
-    </tr>
-    <tr th:if="${#lists.isEmpty(shared)}"><td colspan="3" class="muted">Nothing has been shared with you.</td></tr>
-    </tbody>
-</table>
+    <section class="card" aria-labelledby="shared-title">
+        <div class="card-header">
+            <h2 id="shared-title">Shared with me</h2>
+            <span class="badge" th:text="${#lists.size(shared)}">0</span>
+        </div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(shared)}">
+            <table>
+                <thead><tr><th scope="col">Name</th><th scope="col" class="hide-sm">Owner</th><th scope="col">Access</th></tr></thead>
+                <tbody>
+                <tr th:each="s : ${shared}">
+                    <td>
+                        <a class="file-name" th:href="@{/documents/{id}(id=${s.document.id})}">
+                            <span th:replace="~{fragments/layout :: fileIcon(${s.document.fileName})}"></span>
+                            <span th:text="${s.document.fileName}">file</span>
+                        </a>
+                    </td>
+                    <td class="hide-sm muted" th:text="${s.document.owner.email}"></td>
+                    <td><span class="badge"
+                              th:classappend="${s.permission.name() == 'DOWNLOAD'} ? 'badge-brand'"
+                              th:text="${#strings.toLowerCase(s.permission.name())}">view</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="empty" th:if="${#lists.isEmpty(shared)}">
+            <span th:replace="~{fragments/layout :: emptyIcon}"></span>
+            <strong>Nothing shared with you</strong>
+            When someone shares a document with you, it will appear here.
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>
