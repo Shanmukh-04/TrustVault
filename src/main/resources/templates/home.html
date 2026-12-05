@@ -19,7 +19,8 @@
 </header>
 <main class="card wide">
     <h2 th:text="|Welcome, ${me.name}|">Welcome</h2>
-    <p>Your documents and the documents shared with you will appear here.</p>
+    <p><a th:href="@{/documents}">My documents</a>: upload files, see what is shared with you, and manage sharing.</p>
+    <p><a th:href="@{/audit}">Audit log</a>: who did what to your documents, and when.</p>
 </main>
 </body>
 </html>
