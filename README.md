@@ -183,3 +183,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP, REFERENCES, TR
 - Out of memory: the Dockerfile already caps the heap for 512 MB; check no one removed `JAVA_TOOL_OPTIONS`.
 
 Before the repo goes public: the MySQL password in the first commit's history is an old local one. It must not be reused anywhere.
+
+### Making an admin
+
+Signup only creates ordinary users. To make an admin for the demo, sign up normally, then run once against the database:
+```sql
+UPDATE users SET role = 'ADMIN' WHERE email = 'you@example.com';
+```
+Log out and in again for it to take effect.
