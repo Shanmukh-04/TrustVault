@@ -2,7 +2,7 @@
 
 A secure document-sharing system: private by default, shared per user at *view* or *download* level, revocable instantly, with an append-only audit trail. Spring Boot 4.2, Java 21, Spring Security, JPA, MySQL, Thymeleaf.
 
-> This README currently covers accounts, login and configuration. Other sections are added by the document-sharing and audit work.
+> Sections: accounts and login, documents and sharing. The audit log section is added by the audit work.
 
 ## Run it locally
 
@@ -39,3 +39,69 @@ No secret is stored in the repository. `application.properties` only contains `$
 - Log out with the button in the page header (a POST with a CSRF token).
 - Every page except `/login`, `/signup`, `/api/health` and static CSS requires a login. Unauthenticated `/api/**` calls get `401`; pages redirect to `/login`.
 - New accounts are always ordinary users. Admins are not created through signup.
+
+## Documents, sharing and revoke
+
+### What a user can do
+
+| Page / endpoint | Who may use it |
+|---|---|
+| `GET /documents` | Any signed-in user: lists documents you own and documents shared with you |
+| `POST /documents` (multipart `file`, max 10 MB) | Any signed-in user; the new document is private to them |
+| `GET /documents/{id}` | Owner, or a user it is shared with |
+| `GET /documents/{id}/view` | Owner, or a VIEW or DOWNLOAD grantee. Only pdf, png, jpeg, gif, webp and plain text are shown inline |
+| `GET /documents/{id}/download` | Owner, or a DOWNLOAD grantee |
+| `POST /documents/{id}/shares` (`email`, `permission=VIEW\|DOWNLOAD`) | Owner or admin. Sharing again with the same user changes their level |
+| `POST /documents/{id}/shares/{userId}/revoke` | Owner or admin |
+| `POST /documents/{id}/delete` | Owner or admin |
+
+### How access is decided
+
+Every one of those requests ends up in one method,
+`DocumentAccessService.requireAccess(documentId, userId, action)`:
+
+1. The document is loaded by id, ignoring deleted ones. Not found: **404**.
+2. The owner may do anything.
+3. An admin may SHARE, REVOKE and DELETE any document, but may not VIEW or
+   DOWNLOAD it unless it is shared with them.
+4. Anyone else needs a row in `shares` for this document and this user. No row:
+   **404**, the same answer as a document that does not exist, so ids cannot be
+   probed.
+5. A VIEW share allows VIEW; a DOWNLOAD share allows VIEW and DOWNLOAD; no share
+   allows SHARE, REVOKE or DELETE. Asking for more than the grant: **403**.
+
+The user id always comes from the server-side session, never from the request.
+Controllers make no decisions of their own; hiding a button in a page is only
+for convenience.
+
+### Why revoke is immediate
+
+Revoking deletes the user's row from `shares`. The access check reads that
+table on every request and nothing caches it, so the next request after a
+revoke is refused, whichever URL it uses. File responses are sent with
+`Cache-Control: no-store` so a browser or proxy does not keep a copy either.
+
+### Storage
+
+File bytes are stored in the database (`document_contents`), separate from the
+metadata in `documents`, so files survive restarts on hosts with no persistent
+disk and lists never load file contents. Deleting a document is a soft delete:
+the bytes and shares are removed and the document disappears from every
+lookup, while its row stays so audit entries still point at a real id.
+
+### Audit hook
+
+Each successful upload, view, download, share, revoke and delete publishes
+exactly one `DocumentAuditEvent` inside its transaction. Refused attempts are
+published with outcome `DENIED` from `DocumentExceptionHandler`. The audit log
+module records them.
+
+### Tests
+
+```
+./mvnw test
+```
+
+`DocumentAccessTest` checks the rules at service level and `DocumentHttpTest`
+attacks them over HTTP as a signed-in stranger, a view-only user and a former
+grantee. Tests use an in-memory H2 database in MySQL mode.

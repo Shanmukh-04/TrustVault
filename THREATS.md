@@ -1,7 +1,9 @@
 # THREATS
 
 Ways in that were considered, what stops each one, and the test that proves it.
-This file covers accounts and login. Document access, revocation and audit threats are added by the other parts of the project.
+Accounts and login (A), then document access and revoke (T). Audit threats are added by the audit work.
+
+## Accounts and login (A)
 
 | # | Threat | What stops it | Test (`AuthFlowTests`) |
 |---|---|---|---|
@@ -19,3 +21,37 @@ This file covers accounts and login. Document access, revocation and audit threa
 | A12 | Clickjacking | `X-Frame-Options: DENY` and CSP `frame-ancestors 'none'` | `securityHeadersAreSent` |
 
 Known gaps: no rate limiting or lockout on login attempts yet, and no password reset.
+
+## Document access and revoke (T)
+
+Every document request goes through
+`DocumentAccessService.requireAccess(documentId, userId, action)`
+(`src/main/java/com/trustvault/service/DocumentAccessService.java`).
+The user id comes from the server-side session (`CurrentUser`), never from a
+form field or URL.
+
+| # | Way in | What stops it | Test that proves it |
+|---|---|---|---|
+| T1 | Change the document id in a URL, e.g. `/documents/7/download` | No share row for you means 404 | `DocumentHttpTest.strangerGuessingTheIdGetsNotFoundOnEveryUrl` |
+| T2 | Probe ids to learn which documents exist | A missing document and someone else's document give the same 404 | `DocumentAccessTest.missingDocumentLooksTheSameAsSomeoneElsesDocument` |
+| T3 | Skip the UI and post share / revoke / delete for someone else's document | SHARE, REVOKE and DELETE are owner or admin only, checked in the service | `DocumentHttpTest.strangerPostingManagementFormsDirectlyIsRefusedAndNothingChanges`, `DocumentAccessTest.strangerNamingTheDocumentIdCannotShareRevokeOrDelete` |
+| T4 | A grantee re-shares the document or deletes it | No share level allows management (`SharePermission.allows`) | `DocumentHttpTest.granteeCannotReshareOrDelete`, `DocumentAccessTest.granteeCannotShareRevokeOrDelete` |
+| T5 | A view-only user opens the download URL directly | DOWNLOAD needs a DOWNLOAD share: 403 | `DocumentHttpTest.viewGranteeCanViewButDownloadIsForbidden`, `DocumentAccessTest.viewGranteeCanViewButNotDownload` |
+| T6 | Keep using a URL that worked before a revoke | Revoke deletes the share row, and every request reads the table again; nothing is cached | `DocumentHttpTest.urlThatWorkedAMinuteAgoFailsRightAfterRevoke`, `DocumentAccessTest.revokeBlocksTheVeryNextRequest` |
+| T7 | Keep download rights after the owner lowers the share to view | The new level is read on the next request | `DocumentAccessTest.downgradingAShareTakesAwayDownloadAtOnce` |
+| T8 | A cached copy in the browser or a proxy outlives the revoke | File responses are `Cache-Control: no-store` | `DocumentHttpTest.fileResponsesAreNotCachedAndCannotBeSniffed` |
+| T9 | Upload an HTML or SVG file that runs script when someone else views it | Only pdf, png, jpeg, gif, webp and plain text are ever served inline; everything else is download-only. Every file response has `nosniff` and a restrictive Content-Security-Policy | `DocumentHttpTest.htmlUploadIsNeverServedInline` |
+| T10 | A deleted document is still reachable through an old link or share | Delete removes the bytes and every share, and lookups ignore deleted documents | `DocumentAccessTest.deletedDocumentIsGoneForEveryone` |
+| T11 | An admin quietly reads private files | Admins may manage documents but not view or download them unless shared | `DocumentAccessTest.adminCanManageButNotReadUnsharedContents` |
+| T12 | A new upload is visible to others before it is shared | Uploads have no shares; only the owner passes the check | `DocumentAccessTest.newUploadIsPrivateToItsOwner`, `DocumentHttpTest.uploadIsPrivateAndListsOnlyShowWhatIsYours` |
+| T13 | Path or header injection through the uploaded file name | `FileNames.sanitize` strips paths and control characters; Content-Disposition is RFC 6266 encoded | none yet |
+
+Checking the tests themselves: with the owner check in `requireAccess`
+replaced by `if (true)`, 18 of the 25 document tests fail, so they do test the
+check rather than pass by accident.
+
+### Known limits
+
+- Revoke stops future access. A user who was allowed to download a file before
+  the revoke may still have their own copy.
+- Sharing by email tells the owner whether an account with that email exists.
