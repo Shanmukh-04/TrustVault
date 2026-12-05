@@ -30,7 +30,7 @@ No secret is stored in the repository. `application.properties` only contains `$
 | `COOKIE_SECURE` | no | Set `true` behind HTTPS (production) so the session cookie is `Secure` |
 | `PORT` | no | HTTP port, default 8080 |
 | `SHOW_SQL` | no | `true` to log SQL |
-| `AUDIT_HMAC_KEY` | yes in production | Secret for the audit hash chain. Set once, never change (see Audit log) |
+| `AUDIT_HMAC_KEY` | yes (app will not start without it) | Secret for the audit hash chain. Set once, never change (see Audit log) |
 
 ## Accounts and sessions
 
