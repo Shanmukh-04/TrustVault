@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TrustVault</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header class="topbar">
+    <strong>TrustVault</strong>
+    <span>
+        Signed in as <span th:text="${me.name}">name</span>
+        (<span th:text="${me.username}">email</span>)
+        <form class="inline" th:action="@{/logout}" method="post">
+            <button type="submit" class="link">Log out</button>
+        </form>
+    </span>
+</header>
+<main class="card wide">
+    <h2 th:text="|Welcome, ${me.name}|">Welcome</h2>
+    <p>Your documents and the documents shared with you will appear here.</p>
+</main>
+</body>
+</html>
