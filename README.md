@@ -110,6 +110,14 @@ grantee. Tests use an in-memory H2 database in MySQL mode.
 
 Every security-relevant action writes exactly one row to `audit_log` through `AuditService.record(AuditEvent)`. Rows are hash-chained with HMAC-SHA256, and MySQL triggers refuse any `UPDATE` or `DELETE`. Owners read the log for their documents at `/audit`; admins see everything plus a live chain check. See THREATS.md (G5) for the design and the tests.
 
+How it works:
+- **Writing.** Features call `AuditService.record(...)` inside their own transaction. It locks the single row in `audit_chain_head` (`SELECT ... FOR UPDATE`), takes the next `seq`, computes `entry_hash = HMAC-SHA256(AUDIT_HMAC_KEY, prev_hash + every field)`, inserts the row and moves the head forward. If the feature's action fails, its audit row rolls back with it; if the audit insert fails, the action fails.
+- **Logins.** `AuthenticationAuditListener` turns Spring Security's success and failure events into `LOGIN` / `LOGIN_FAILED` rows. Failed logins store the typed email, never the password.
+- **Refused attempts.** A blocked view, download, share and so on is recorded as that action with outcome `DENIED`, so the owner sees who tried.
+- **Append-only.** There is no update or delete route or repository method. MySQL triggers reject `UPDATE`/`DELETE` on `audit_log`, and only let the chain head advance by one.
+- **Verifying.** `AuditService.verifyChain()` recomputes every hash, checks each row links to the one before, that `seq` has no gaps, and that the last row matches the chain head (so deleted tail rows are caught). Admins see the result at the top of `/audit`.
+- **Reading.** `/audit` shows an owner every row whose `document_owner_id` is theirs (ids are copied into the row, so this still works after a document is deleted). Admins see all rows. Optional `?documentId=` filter is combined with the owner check.
+
 Configuration needed in every real deployment:
 - `AUDIT_HMAC_KEY`: a long random secret (for example `openssl rand -hex 32`). Changing it later makes old rows fail verification, so set it once and keep it.
 - MySQL with binary logging (most hosted MySQL) only lets a non-SUPER user create triggers when `log_bin_trust_function_creators=1`. Set it in the host's parameter settings before the first start, or Flyway's audit migration fails.
