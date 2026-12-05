@@ -1,26 +1,28 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>TrustVault</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
-</head>
+<head th:replace="~{fragments/layout :: head('Home')}"></head>
 <body>
-<header class="topbar">
-    <strong>TrustVault</strong>
-    <span>
-        Signed in as <span th:text="${me.name}">name</span>
-        (<span th:text="${me.username}">email</span>)
-        <form class="inline" th:action="@{/logout}" method="post">
-            <button type="submit" class="link">Log out</button>
-        </form>
-    </span>
-</header>
-<main class="card wide">
-    <h2 th:text="|Welcome, ${me.name}|">Welcome</h2>
-    <p><a th:href="@{/documents}">My documents</a>: upload files, see what is shared with you, and manage sharing.</p>
-    <p><a th:href="@{/audit}">Audit log</a>: who did what to your documents, and when.</p>
+<header th:replace="~{fragments/layout :: navbar('home')}"></header>
+<main id="main" class="page">
+    <div class="page-header">
+        <div>
+            <h1 th:text="|Welcome, ${me.name}|">Welcome</h1>
+            <p class="muted">Signed in as <span th:text="${me.username}">email</span></p>
+        </div>
+        <a class="btn" th:href="@{/documents}">Go to documents</a>
+    </div>
+
+    <div class="grid grid-2">
+        <a class="card tile" th:href="@{/documents}">
+            <h2>Documents</h2>
+            <p class="muted">Upload files, see what is shared with you, and manage who can view or download.</p>
+        </a>
+        <a class="card tile" th:href="@{/audit}">
+            <h2>Audit log</h2>
+            <p class="muted">See who did what to your documents, and when. Entries are append-only and hash-chained.</p>
+        </a>
+    </div>
 </main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>
