@@ -122,3 +122,64 @@ Configuration needed in every real deployment:
 - `AUDIT_HMAC_KEY`: a long random secret (for example `openssl rand -hex 32`). Changing it later makes old rows fail verification, so set it once and keep it.
 - MySQL with binary logging (most hosted MySQL) only lets a non-SUPER user create triggers when `log_bin_trust_function_creators=1`. Set it in the host's parameter settings before the first start, or Flyway's audit migration fails.
 
+
+## Database migrations (Flyway)
+
+Flyway (free, open source) creates and updates the schema on every start, before Hibernate runs. Hibernate only validates (`ddl-auto=validate`), so a missing migration stops the app instead of silently changing tables.
+
+- Migrations live in `src/main/resources/db/migration/mysql/` (H2 copies for tests in `.../h2/`).
+- Names are dated: `V2026.12.05.NN__what_it_does.sql`. Never edit a migration that has already run; add a new one.
+- Flyway records what ran in the `flyway_schema_history` table.
+
+Checked on an empty MySQL 8.4: all three migrations apply and the app starts.
+
+## Deploying for free
+
+**App: [Render](https://render.com) free web service** (Docker, deploys from a private GitHub repo, HTTPS included). It sleeps after 15 minutes without traffic and takes about a minute to wake, so open the URL once before a demo.
+
+**Database: a real MySQL 8.** The audit log depends on MySQL triggers, so TiDB Cloud does not work (it has no triggers), and Aiven's free MySQL plan is closed to new services. The recommended free option is **Amazon RDS for MySQL on the AWS Free plan** (db.t4g.micro, free for up to 6 months).
+
+Nothing secret goes into the repo. You type every secret into the AWS and Render dashboards yourself.
+
+### 1. Create the MySQL database (AWS RDS)
+
+1. Sign up at aws.amazon.com and choose the **Free plan**. Pick region **Asia Pacific (Singapore)** to sit next to the Render app.
+2. **RDS > Parameter groups > Create**: family `mysql8.4`, name `trustvault`. Edit it and set `log_bin_trust_function_creators` = `1`. Without this, Flyway cannot create the audit triggers.
+3. **RDS > Create database**: Standard create, MySQL 8.4, template **Free tier**, instance `db.t4g.micro`, 20 GB storage.
+   - Master username: `admin`, and let AWS generate or type a strong password. Keep it in a password manager.
+   - **Public access: Yes** (Render connects over the internet).
+   - Additional configuration: initial database name `trustvault_db`, DB parameter group `trustvault`, backups on.
+4. Open the new database's **VPC security group > Inbound rules** and allow MySQL/Aurora (port 3306). Render free services have no fixed IP, so the source has to be `0.0.0.0/0`; the strong password and TLS (below) protect it.
+5. Copy the **Endpoint** from the Connectivity tab.
+
+Optional, recommended: connect once with any MySQL client as `admin` and create an app user with only the rights it needs:
+```sql
+CREATE USER 'trustvault'@'%' IDENTIFIED BY '<another strong password>';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP, REFERENCES, TRIGGER ON trustvault_db.* TO 'trustvault'@'%';
+```
+
+### 2. Deploy the app on Render
+
+1. Sign up at render.com with GitHub and allow Render to read the **TrustVault** repo only (the repo can stay private).
+2. **New > Blueprint**, pick the repo. Render reads `render.yaml` and creates the free `trustvault` service.
+3. When asked for the secret values, enter:
+
+   | Key | Value |
+   |---|---|
+   | `DB_URL` | `jdbc:mysql://<endpoint>:3306/trustvault_db?sslMode=REQUIRED` |
+   | `DB_USERNAME` | `trustvault` (or `admin`) |
+   | `DB_PASSWORD` | the database password |
+   | `AUDIT_HMAC_KEY` | output of `openssl rand -hex 32`. Save it; never change it |
+
+   `COOKIE_SECURE=true` is already set by the blueprint.
+4. Render builds the Docker image and starts it. The first start runs the Flyway migrations. When the deploy is live, `https://<name>.onrender.com/api/health` answers and `/` redirects to the login page.
+5. Every push to `main` redeploys automatically.
+
+### If something fails
+
+- `Access denied; you need (at least one of) the SUPER privilege(s)` while creating a trigger: the parameter group from step 1.2 is not attached, or the database was not rebooted after attaching it.
+- `Could not resolve placeholder 'AUDIT_HMAC_KEY'`: the variable is missing on Render.
+- `Communications link failure`: the security group does not allow port 3306, or public access is off.
+- Out of memory: the Dockerfile already caps the heap for 512 MB; check no one removed `JAVA_TOOL_OPTIONS`.
+
+Before the repo goes public: the MySQL password in the first commit's history is an old local one. It must not be reused anywhere.
