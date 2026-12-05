@@ -1,13 +1,18 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title th:text="${title} + ' · TrustVault'">Error · TrustVault</title>
-    <style>body { font-family: system-ui, sans-serif; max-width: 640px; margin: 3rem auto; padding: 0 1rem; color: #1f2933; }</style>
-</head>
+<head th:replace="~{fragments/layout :: head(${title})}"></head>
 <body>
-<h1 th:text="${status} + ' · ' + ${title}">Error</h1>
-<p th:text="${message}"></p>
-<p><a th:href="@{/documents}">Back to my documents</a></p>
+<header th:replace="~{fragments/layout :: navbar('documents')}"></header>
+<main id="main" class="page">
+    <div class="card error-card">
+        <div class="card-body">
+            <div class="error-code" th:text="${status}">404</div>
+            <h1 th:text="${title}">Error</h1>
+            <p class="muted" th:text="${message}">Message</p>
+            <a class="btn" th:href="@{/documents}">Back to documents</a>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>
