@@ -44,7 +44,8 @@ form field or URL.
 | T10 | A deleted document is still reachable through an old link or share | Delete removes the bytes and every share, and lookups ignore deleted documents | `DocumentAccessTest.deletedDocumentIsGoneForEveryone` |
 | T11 | An admin quietly reads private files | Admins may manage documents but not view or download them unless shared | `DocumentAccessTest.adminCanManageButNotReadUnsharedContents` |
 | T12 | A new upload is visible to others before it is shared | Uploads have no shares; only the owner passes the check | `DocumentAccessTest.newUploadIsPrivateToItsOwner`, `DocumentHttpTest.uploadIsPrivateAndListsOnlyShowWhatIsYours` |
-| T13 | Path or header injection through the uploaded file name | `FileNames.sanitize` strips paths and control characters; Content-Disposition is RFC 6266 encoded | none yet |
+| T13 | Another site tricks a signed-in owner's browser into revoking or deleting | CSRF token required on every POST (Spring Security) | `DocumentHttpTest.ownerPostWithoutCsrfTokenIsRefusedAndShareStaysInPlace` |
+| T14 | Path or header injection through the uploaded file name | `FileNames.sanitize` strips paths and control characters; Content-Disposition is RFC 6266 encoded | none yet |
 
 Checking the tests themselves: with the owner check in `requireAccess`
 replaced by `if (true)`, 18 of the 25 document tests fail, so they do test the
