@@ -221,7 +221,7 @@ The application could work with a database that already had the users table, but
 
 I fixed the migration order by adding a migration that creates the `users` table first. This ensures that the required table exists before the documents migration tries to create its foreign keys.
 
-Related commit: `75d1dc1`
+Related commit: `cc7f84b`
 
 ## 13. Test Configuration Was Replacing the Main Configuration
 
@@ -237,7 +237,7 @@ The issue was not with the migration scripts themselves. It was caused by the te
 
 I corrected this by repeating the necessary settings in the test properties file so that the test environment used the intended migration configuration.
 
-Related commit: `d41a329`
+Related commit: `f379a60`
 
 ## Final Note
 
