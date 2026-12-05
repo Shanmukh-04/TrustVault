@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="en">
+<!-- Shared page pieces. Pages include them with th:replace="~{fragments/layout :: name(args)}". -->
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · TrustVault'">TrustVault</title>
+    <link rel="icon" th:href="@{/css/favicon.svg}" type="image/svg+xml">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+
+<!-- Shield logo, reused in the navbar and on the login/signup cards. -->
+<span th:fragment="logo" class="brand-mark" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z"/><path d="M9 12l2 2 4-4"/>
+    </svg>
+</span>
+
+<!-- Top navigation for signed-in pages. active is one of: home, documents, audit. -->
+<header th:fragment="navbar(active)" class="navbar">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <!-- Loaded only on signed-in pages: /js/** is not public, so the login page must not request it. -->
+    <script th:src="@{/js/app.js}" defer></script>
+    <div class="navbar-inner">
+        <a class="brand" th:href="@{/}">
+            <span th:replace="~{fragments/layout :: logo}"></span>
+            TrustVault
+        </a>
+        <nav class="nav-links" aria-label="Main">
+            <a th:href="@{/}" th:attr="aria-current=${active == 'home'} ? 'page' : null">Home</a>
+            <a th:href="@{/documents}" th:attr="aria-current=${active == 'documents'} ? 'page' : null">Documents</a>
+            <a th:href="@{/audit}" th:attr="aria-current=${active == 'audit'} ? 'page' : null">Audit log</a>
+        </nav>
+        <div class="nav-user" sec:authorize="isAuthenticated()"
+             th:with="email=${#authentication.name},
+                      display=${#authentication.principal instanceof T(com.trustvault.security.TrustVaultUserDetails)
+                               ? #authentication.principal.name : #authentication.name}">
+            <span class="avatar" aria-hidden="true" th:text="${#strings.substring(display, 0, 1)}">A</span>
+            <span class="who">
+                <strong th:text="${display}">Name</strong>
+                <span class="email" th:text="${email}">email</span>
+            </span>
+            <form class="inline" th:action="@{/logout}" method="post">
+                <button type="submit" class="btn btn-secondary btn-sm">Log out</button>
+            </form>
+        </div>
+    </div>
+</header>
+
+<footer th:fragment="footer" class="footer">
+    TrustVault · Files are private until you share them. Every access is recorded in a tamper-evident audit log.
+</footer>
+
+<!-- Simple file glyph used in empty states. -->
+<span th:fragment="emptyIcon" class="empty-icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>
+    </svg>
+</span>
+
+<!-- Human-readable file size, e.g. 512 B, 4.2 KB, 1.3 MB. -->
+<span th:fragment="size(bytes)" th:text="${bytes < 1024} ? |${bytes} B| : (${bytes < 1048576} ? |${#numbers.formatDecimal(bytes / 1024.0, 1, 1)} KB| : |${#numbers.formatDecimal(bytes / 1048576.0, 1, 1)} MB|)">0 B</span>
+
+<!-- Small badge with the file extension (or "file" when there is none). -->
+<span th:fragment="fileIcon(name)" class="file-icon" aria-hidden="true"
+      th:with="ext=${#strings.contains(name, '.') ? #strings.substring(name, name.lastIndexOf('.') + 1) : ''}"
+      th:text="${#strings.isEmpty(ext) or #strings.length(ext) > 4} ? 'file' : ${ext}">pdf</span>
+</body>
+</html>
