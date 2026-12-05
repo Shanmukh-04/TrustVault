@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Audit log · TrustVault</title>
+    <style>
+        body { font-family: system-ui, sans-serif; margin: 2rem; color: #1f2933; }
+        h1 { margin-bottom: .25rem; }
+        .muted { color: #616e7c; }
+        table { border-collapse: collapse; width: 100%; margin-top: 1rem; font-size: .9rem; }
+        th, td { border-bottom: 1px solid #e4e7eb; padding: .45rem .6rem; text-align: left; vertical-align: top; }
+        th { background: #f5f7fa; }
+        .denied { color: #b42318; font-weight: 600; }
+        .hash { font-family: ui-monospace, monospace; font-size: .75rem; color: #616e7c; }
+        .status { padding: .6rem .8rem; border-radius: 6px; margin-top: 1rem; }
+        .ok { background: #e7f6ec; color: #116329; }
+        .bad { background: #fdecea; color: #b42318; }
+        form { margin-top: 1rem; }
+        nav a { margin-right: 1rem; }
+    </style>
+</head>
+<body>
+<h1>Audit log</h1>
+<p class="muted" th:if="${admin}">You are an admin: showing every entry.</p>
+<p class="muted" th:unless="${admin}">Showing every recorded action on documents you own.</p>
+<p class="muted">Entries are append-only. They cannot be edited or deleted, and each one is chained to the one before it.</p>
+
+<div th:if="${verification != null}" class="status"
+     th:classappend="${verification.valid} ? 'ok' : 'bad'">
+    <span th:if="${verification.valid}"
+          th:text="|Chain verified: all ${verification.entriesChecked} entries are intact.|">Chain verified</span>
+    <span th:unless="${verification.valid}"
+          th:text="|Tampering detected at entry #${verification.brokenAtSeq}: ${verification.problem}|">Tampering detected</span>
+</div>
+
+<form method="get" th:action="@{/audit}">
+    <label>Document id <input type="number" name="documentId" min="1" th:value="${documentId}"></label>
+    <button type="submit">Filter</button>
+    <a th:href="@{/audit}">Clear</a>
+</form>
+
+<table>
+    <thead>
+    <tr>
+        <th>#</th><th>When (UTC)</th><th>Who</th><th>Action</th><th>Result</th>
+        <th>Document</th><th>Other user</th><th>Details</th><th>IP</th><th>Hash</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="e : ${entries.content}">
+        <td th:text="${e.seq}">1</td>
+        <td th:text="${#temporals.format(e.createdAt, 'yyyy-MM-dd HH:mm:ss', 'UTC')}">time</td>
+        <td th:text="${e.actorEmail != null ? e.actorEmail : '—'}">who</td>
+        <td th:text="${e.action}">ACTION</td>
+        <td th:text="${e.outcome}" th:classappend="${e.outcome.name() == 'DENIED'} ? 'denied'">SUCCESS</td>
+        <td th:text="${e.documentId != null ? e.documentId : '—'}">doc</td>
+        <td th:text="${e.targetUserId != null ? 'user ' + e.targetUserId : '—'}">target</td>
+        <td th:text="${e.details}">details</td>
+        <td th:text="${e.clientIp}">ip</td>
+        <td class="hash" th:text="${#strings.substring(e.entryHash, 0, 12)} + '…'" th:title="${e.entryHash}">hash</td>
+    </tr>
+    <tr th:if="${entries.empty}"><td colspan="10" class="muted">No entries yet.</td></tr>
+    </tbody>
+</table>
+
+<nav th:if="${entries.totalPages > 1}">
+    <a th:if="${entries.hasPrevious()}"
+       th:href="@{/audit(page=${entries.number - 1}, documentId=${documentId})}">Newer</a>
+    <span th:text="|Page ${entries.number + 1} of ${entries.totalPages}|"></span>
+    <a th:if="${entries.hasNext()}"
+       th:href="@{/audit(page=${entries.number + 1}, documentId=${documentId})}">Older</a>
+</nav>
+</body>
+</html>
