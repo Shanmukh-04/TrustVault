@@ -13,11 +13,18 @@ public class DocumentForbiddenException extends RuntimeException {
     private final Long userId;
     private final DocumentAction action;
 
-    public DocumentForbiddenException(Long documentId, Long userId, DocumentAction action) {
+    private final Long documentOwnerId;
+
+    public DocumentForbiddenException(Long documentId, Long userId, DocumentAction action, Long documentOwnerId) {
         super("Not allowed to " + action.name().toLowerCase() + " this document");
         this.documentId = documentId;
         this.userId = userId;
         this.action = action;
+        this.documentOwnerId = documentOwnerId;
+    }
+
+    public Long getDocumentOwnerId() {
+        return documentOwnerId;
     }
 
     public Long getDocumentId() {

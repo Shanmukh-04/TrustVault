@@ -15,7 +15,7 @@ import com.trustvault.repository.ShareRepository;
 import com.trustvault.repository.UserRepository;
 
 /**
- * Granting and revoking access. Both need MANAGE, which only the owner (or an
+ * Granting and revoking access. Both are management actions, which only the owner (or an
  * admin) has; a grantee can never re-share.
  */
 @Service
@@ -40,7 +40,7 @@ public class SharingService {
      */
     @Transactional
     public Share share(Long documentId, Long actorId, String granteeEmail, SharePermission permission) {
-        Document document = access.requireAccess(documentId, actorId, DocumentAction.MANAGE);
+        Document document = access.requireAccess(documentId, actorId, DocumentAction.SHARE);
         if (permission == null) {
             throw new InvalidShareException("Choose view or download.");
         }
@@ -58,8 +58,8 @@ public class SharingService {
                 })
                 .orElseGet(() -> shares.save(new Share(document, grantee, permission)));
 
-        events.publishEvent(new DocumentAuditEvent(DocumentAuditEvent.Type.SHARE, actorId, documentId,
-                "grantee=" + grantee.getId() + " permission=" + permission));
+        events.publishEvent(DocumentAuditEvent.success(DocumentAuditEvent.Action.SHARE, actorId, documentId,
+                document.getOwner().getId(), grantee.getId(), "permission=" + permission));
         return share;
     }
 
@@ -70,19 +70,19 @@ public class SharingService {
      */
     @Transactional
     public void revoke(Long documentId, Long actorId, Long granteeId) {
-        access.requireAccess(documentId, actorId, DocumentAction.MANAGE);
+        Document document = access.requireAccess(documentId, actorId, DocumentAction.REVOKE);
         int removed = shares.deleteByDocumentIdAndGranteeId(documentId, granteeId);
         if (removed == 0) {
             throw new InvalidShareException("That user does not have access.");
         }
-        events.publishEvent(new DocumentAuditEvent(DocumentAuditEvent.Type.REVOKE, actorId, documentId,
-                "grantee=" + granteeId));
+        events.publishEvent(DocumentAuditEvent.success(DocumentAuditEvent.Action.REVOKE, actorId, documentId,
+                document.getOwner().getId(), granteeId, null));
     }
 
     /** Current shares of a document, for its owner's management page. */
     @Transactional(readOnly = true)
     public List<Share> listShares(Long documentId, Long actorId) {
-        access.requireAccess(documentId, actorId, DocumentAction.MANAGE);
+        access.requireAccess(documentId, actorId, DocumentAction.SHARE);
         List<Share> list = shares.findByDocumentIdOrderByGrantedAtAsc(documentId);
         list.forEach(s -> s.getGrantee().getEmail()); // initialise for the view
         return list;

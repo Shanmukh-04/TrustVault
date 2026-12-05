@@ -16,17 +16,18 @@ import com.trustvault.repository.UserRepository;
 
 /**
  * The one place that decides whether a user may do something to a document.
- * Every controller path that touches a document goes through requireAccess
- * before anything is read or changed.
+ * Every service method that takes a document id calls requireAccess before
+ * anything is read or changed.
  *
  * Rules:
  *  - Unknown, deleted, or never-shared document: 404, the same answer for all
  *    three, so ids cannot be probed.
  *  - Owner: everything.
- *  - Admin: MANAGE (share, revoke, delete, read audit) on any document, but
- *    no VIEW or DOWNLOAD of contents unless the document is shared with them.
+ *  - Admin: SHARE, REVOKE and DELETE on any document, but no VIEW or DOWNLOAD
+ *    of its contents unless it is shared with them.
  *  - Grantee: VIEW with a VIEW or DOWNLOAD share, DOWNLOAD only with a
- *    DOWNLOAD share, never MANAGE. Asking for more than the grant: 403.
+ *    DOWNLOAD share, never SHARE, REVOKE or DELETE. Asking for more than the
+ *    grant: 403.
  *
  * The share is read from the database on every call and nothing caches it,
  * which is what makes a revoke take effect on the next request.
@@ -50,31 +51,31 @@ public class DocumentAccessService {
      */
     @Transactional(readOnly = true)
     public Document requireAccess(Long documentId, Long userId, DocumentAction action) {
-        if (documentId == null || userId == null) {
-            throw new DocumentNotFoundException(documentId, userId);
+        if (documentId == null || userId == null || action == null) {
+            throw new DocumentNotFoundException(documentId, userId, action, null);
         }
         Document document = documents.findByIdAndDeletedAtIsNull(documentId)
-                .orElseThrow(() -> new DocumentNotFoundException(documentId, userId));
+                .orElseThrow(() -> new DocumentNotFoundException(documentId, userId, action, null));
+        Long ownerId = document.getOwner().getId();
 
         if (document.isOwnedBy(userId)) {
             return document;
         }
-
-        Optional<Share> share = shares.findByDocumentIdAndGranteeId(documentId, userId);
-
-        if (action == DocumentAction.MANAGE && isAdmin(userId)) {
+        if (action.isManagement() && isAdmin(userId)) {
             return document;
         }
+
+        Optional<Share> share = shares.findByDocumentIdAndGranteeId(documentId, userId);
         if (share.isEmpty()) {
-            throw new DocumentNotFoundException(documentId, userId);
+            throw new DocumentNotFoundException(documentId, userId, action, ownerId);
         }
         if (!share.get().getPermission().allows(action)) {
-            throw new DocumentForbiddenException(documentId, userId, action);
+            throw new DocumentForbiddenException(documentId, userId, action, ownerId);
         }
         return document;
     }
 
-    /** True if userId may perform action; never throws for a denied check. */
+    /** True if userId may perform action. For showing or hiding buttons only; never a substitute for requireAccess. */
     @Transactional(readOnly = true)
     public boolean can(Long documentId, Long userId, DocumentAction action) {
         try {

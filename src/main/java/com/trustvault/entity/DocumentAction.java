@@ -1,11 +1,19 @@
 package com.trustvault.entity;
 
 /**
- * The kinds of access the DocumentAccessService decides on.
- * MANAGE covers share, revoke, delete and reading the document's audit trail.
+ * The operations DocumentAccessService decides on.
+ * VIEW and DOWNLOAD can be granted to other users through a share.
+ * SHARE, REVOKE and DELETE manage the document and belong to its owner
+ * (or an admin) only; no share level grants them.
  */
 public enum DocumentAction {
     VIEW,
     DOWNLOAD,
-    MANAGE
+    SHARE,
+    REVOKE,
+    DELETE;
+
+    public boolean isManagement() {
+        return this == SHARE || this == REVOKE || this == DELETE;
+    }
 }

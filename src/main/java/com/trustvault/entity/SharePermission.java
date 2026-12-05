@@ -2,8 +2,7 @@ package com.trustvault.entity;
 
 /**
  * What a grantee may do with a document that was shared with them.
- * DOWNLOAD includes VIEW. Only the owner can manage sharing, so there is no
- * "manage" level that can be granted.
+ * DOWNLOAD includes VIEW. Neither level allows managing the document.
  */
 public enum SharePermission {
     VIEW,
@@ -13,7 +12,7 @@ public enum SharePermission {
         return switch (action) {
             case VIEW -> true;
             case DOWNLOAD -> this == DOWNLOAD;
-            case MANAGE -> false;
+            case SHARE, REVOKE, DELETE -> false;
         };
     }
 }

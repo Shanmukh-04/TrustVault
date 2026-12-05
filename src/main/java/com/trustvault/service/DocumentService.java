@@ -72,8 +72,8 @@ public class DocumentService {
         Document document = documents.save(new Document(owner, fileName, contentType, data.length, sha256(data)));
         contents.save(new DocumentContent(document.getId(), data));
 
-        events.publishEvent(new DocumentAuditEvent(DocumentAuditEvent.Type.UPLOAD, ownerId,
-                document.getId(), "file=" + fileName + " bytes=" + data.length));
+        events.publishEvent(DocumentAuditEvent.success(DocumentAuditEvent.Action.UPLOAD, ownerId,
+                document.getId(), ownerId, null, "file=" + fileName + " bytes=" + data.length));
         return document;
     }
 
@@ -90,7 +90,8 @@ public class DocumentService {
     public StoredFile openForView(Long documentId, Long userId) {
         Document document = access.requireAccess(documentId, userId, DocumentAction.VIEW);
         StoredFile file = load(document);
-        events.publishEvent(new DocumentAuditEvent(DocumentAuditEvent.Type.VIEW, userId, documentId, null));
+        events.publishEvent(DocumentAuditEvent.success(DocumentAuditEvent.Action.VIEW, userId, documentId,
+                document.getOwner().getId(), null, null));
         return file;
     }
 
@@ -99,7 +100,8 @@ public class DocumentService {
     public StoredFile openForDownload(Long documentId, Long userId) {
         Document document = access.requireAccess(documentId, userId, DocumentAction.DOWNLOAD);
         StoredFile file = load(document);
-        events.publishEvent(new DocumentAuditEvent(DocumentAuditEvent.Type.DOWNLOAD, userId, documentId, null));
+        events.publishEvent(DocumentAuditEvent.success(DocumentAuditEvent.Action.DOWNLOAD, userId, documentId,
+                document.getOwner().getId(), null, null));
         return file;
     }
 
@@ -109,12 +111,12 @@ public class DocumentService {
      */
     @Transactional
     public void delete(Long documentId, Long userId) {
-        Document document = access.requireAccess(documentId, userId, DocumentAction.MANAGE);
+        Document document = access.requireAccess(documentId, userId, DocumentAction.DELETE);
         shares.deleteAllForDocument(documentId);
         contents.deleteById(documentId);
         document.markDeleted();
-        events.publishEvent(new DocumentAuditEvent(DocumentAuditEvent.Type.DELETE, userId, documentId,
-                "file=" + document.getFileName()));
+        events.publishEvent(DocumentAuditEvent.success(DocumentAuditEvent.Action.DELETE, userId, documentId,
+                document.getOwner().getId(), null, "file=" + document.getFileName()));
     }
 
     @Transactional(readOnly = true)
@@ -130,7 +132,7 @@ public class DocumentService {
 
     private StoredFile load(Document document) {
         DocumentContent content = contents.findById(document.getId())
-                .orElseThrow(() -> new DocumentNotFoundException(document.getId(), null));
+                .orElseThrow(() -> new IllegalStateException("Document " + document.getId() + " has no content"));
         return new StoredFile(document, content.getData());
     }
 
