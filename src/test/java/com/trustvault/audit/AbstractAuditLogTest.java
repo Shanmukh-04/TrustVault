@@ -2,8 +2,10 @@ package com.trustvault.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.ArrayList;
@@ -203,6 +205,21 @@ abstract class AbstractAuditLogTest {
         assertThat(rows.toString()).doesNotContain("hunter2-secret");
     }
 
+    @Test
+    void signupWritesExactlyOneSignupRow(@Autowired com.trustvault.account.AccountService accounts) {
+        long before = rowCount();
+        var form = new com.trustvault.account.SignupForm();
+        form.setName("Carol");
+        form.setEmail(unique("carol"));
+        form.setPassword("a-long-enough-password");
+        form.setConfirmPassword("a-long-enough-password");
+        User carol = accounts.register(form);
+
+        assertThat(rowCount()).isEqualTo(before + 1);
+        assertThat(jdbc.queryForObject("SELECT action FROM audit_log WHERE actor_user_id = ?", String.class,
+                carol.getId())).isEqualTo("SIGNUP");
+    }
+
     // ---- who can read it --------------------------------------------------------
 
     @Test
@@ -235,13 +252,14 @@ abstract class AbstractAuditLogTest {
         audit.record(AuditEvent.success(AuditAction.UPLOAD, alice.getId(), aliceDoc, alice.getId())
                 .withDetails("file=alice-secret-plan.pdf"));
 
-        mvc.perform(get("/audit")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/audit")).andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", org.hamcrest.Matchers.endsWith("/login")));
 
-        mvc.perform(get("/audit").principal(alice::getEmail))
+        mvc.perform(get("/audit").with(user(alice.getEmail())))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("alice-secret-plan.pdf")));
 
-        mvc.perform(get("/audit").param("documentId", Long.toString(aliceDoc)).principal(bob::getEmail))
+        mvc.perform(get("/audit").param("documentId", Long.toString(aliceDoc)).with(user(bob.getEmail())))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.containsString("alice-secret-plan.pdf"))));

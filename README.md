@@ -122,4 +122,3 @@ Configuration needed in every real deployment:
 - `AUDIT_HMAC_KEY`: a long random secret (for example `openssl rand -hex 32`). Changing it later makes old rows fail verification, so set it once and keep it.
 - MySQL with binary logging (most hosted MySQL) only lets a non-SUPER user create triggers when `log_bin_trust_function_creators=1`. Set it in the host's parameter settings before the first start, or Flyway's audit migration fails.
 
-Tests: `mvn test`. `AuditLogMySqlTest` runs against a throwaway MySQL in Docker and is skipped when Docker is not running.

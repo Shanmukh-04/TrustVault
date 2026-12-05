@@ -7,6 +7,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.trustvault.audit.AuditAction;
+import com.trustvault.audit.AuditEvent;
+import com.trustvault.audit.AuditService;
 import com.trustvault.entity.User;
 import com.trustvault.repository.UserRepository;
 
@@ -18,10 +21,12 @@ public class AccountService {
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
+    private final AuditService audit;
 
-    public AccountService(UserRepository users, PasswordEncoder passwordEncoder) {
+    public AccountService(UserRepository users, PasswordEncoder passwordEncoder, AuditService audit) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
+        this.audit = audit;
     }
 
     public static boolean passwordTooLong(String password) {
@@ -39,11 +44,15 @@ public class AccountService {
             throw new IllegalArgumentException("Password is too long");
         }
         User user = new User(form.getName().trim(), email, passwordEncoder.encode(form.getPassword()));
+        User saved;
         try {
-            return users.saveAndFlush(user);
+            saved = users.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
             // Two signups with the same email at once: the unique index on users.email wins.
             throw new EmailAlreadyRegisteredException();
         }
+        // Same transaction as the insert: no account without its SIGNUP row, and vice versa.
+        audit.record(AuditEvent.success(AuditAction.SIGNUP, saved.getId(), null, null));
+        return saved;
     }
 }
