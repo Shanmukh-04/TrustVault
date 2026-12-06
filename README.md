@@ -2,7 +2,9 @@
 
 A secure document-sharing system: private by default, shared per user at *view* or *download* level, revocable instantly, with an append-only audit trail. Spring Boot 4.2, Java 21, Spring Security, JPA, MySQL, Thymeleaf.
 
-> Sections: accounts and login, documents and sharing. The audit log section is added by the audit work.
+**Live app:** https://trustvault.onrender.com (free Render instance: the first request after 15 idle minutes takes about a minute while it wakes).
+
+Sections: run it locally, configuration, accounts and sessions, documents and sharing, audit log, migrations, deploying for free. Threats and the tests that prove each defence are in [THREATS.md](THREATS.md).
 
 ## Run it locally
 
