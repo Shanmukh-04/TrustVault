@@ -55,4 +55,11 @@ class FileNamesTest {
         assertThat(FileNames.checkedContentType("image/gif", new byte[0])).isEqualTo("application/octet-stream");
         assertThat(FileNames.isInlineSafe(FileNames.checkedContentType("image/jpeg", html))).isFalse();
     }
+
+    @Test
+    void contentTypeWithJunkAfterTheSubtypeIsNotStored() {
+        assertThat(FileNames.normaliseContentType("text/plain junk")).isEqualTo("application/octet-stream");
+        assertThat(FileNames.normaliseContentType("image/png; charset=x")).isEqualTo("image/png");
+        assertThat(FileNames.normaliseContentType("text/html\r\nX-Evil: 1")).isEqualTo("application/octet-stream");
+    }
 }

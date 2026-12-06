@@ -36,7 +36,9 @@ public final class FileNames {
             return "application/octet-stream";
         }
         String base = contentType.split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
-        return base.length() > 150 ? "application/octet-stream" : base;
+        // Re-check the part we keep: "text/plain junk" would otherwise be stored and later
+        // fail to parse when the file is served.
+        return base.length() > 150 || !base.matches("[\\w.+-]+/[\\w.+-]+") ? "application/octet-stream" : base;
     }
 
     /**
