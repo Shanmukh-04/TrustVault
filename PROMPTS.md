@@ -166,6 +166,8 @@ Related commit: [`89831e0`](https://github.com/Shanmukh-04/TrustVault/commit/898
 
 ## 9. Why Plain SHA-256 Was Not Enough for the Audit Log
 
+Date: 2026-12-05
+
 During the audit-log implementation, I considered how to detect changes made directly to stored audit records.
 
 The initial approach used a SHA-256 hash. However, I realized that someone who can modify the database could also recalculate the hashes after changing the records. In that situation, the hash alone would not reliably reveal the modification.
@@ -177,6 +179,8 @@ This was an important distinction: a normal hash does not provide the same prote
 Related commit: [`c0ad0e0`](https://github.com/Shanmukh-04/TrustVault/commit/c0ad0e0)
 
 ## 10. Why AUTO_INCREMENT Gaps Should Not Be Treated as Deleted Audit Records
+
+Date: 2026-12-05
 
 While checking the audit chain, I noticed a problem with using MySQL `AUTO_INCREMENT` IDs to detect missing records.
 
@@ -191,6 +195,8 @@ This makes the audit sequence independent of the gaps that can occur in normal `
 Related commit: [`05131b8`](https://github.com/Shanmukh-04/TrustVault/commit/05131b8)
 
 ## 11. Detecting Deletion of the Newest Audit Records
+
+Date: 2026-12-05
 
 Another issue I found was that a hash chain could still appear valid if someone deleted the newest records.
 
@@ -209,6 +215,8 @@ Related commits:
 
 ## 12. Documents Migration Failed on a Fresh Database
 
+Date: 2026-12-05
+
 During integration, I merged the branches and ran the full test suite against a fresh database.
 
 This exposed a migration-order problem. The documents migration contained foreign keys referencing the `users` table, but the `users` table was being created by Hibernate.
@@ -224,6 +232,8 @@ I fixed the migration order by adding a migration that creates the `users` table
 Related commit: [`cc7f84b`](https://github.com/Shanmukh-04/TrustVault/commit/cc7f84b)
 
 ## 13. Test Configuration Was Replacing the Main Configuration
+
+Date: 2026-12-05
 
 I also encountered an issue with the test configuration.
 
