@@ -8,7 +8,7 @@ Accounts and login (A), then document access and revoke (T). Audit-trail threats
 | # | Threat | What stops it | Test (`AuthFlowTests`) |
 |---|---|---|---|
 | A1 | Anonymous user opens a page or API directly | Deny-by-default filter chain: only login, signup, health and CSS are public. Pages redirect to `/login`, `/api/**` returns 401 | `anonymousUserIsRedirectedToLoginForPages`, `anonymousApiCallGets401NotARedirect` |
-| A2 | Database password leaks from the repo | Credentials come from environment variables or a git-ignored `.env`. (The old password is still in the first commit's history and must be rotated.) | review of `application.properties` |
+| A2 | Database password leaks from the repo | Credentials come from environment variables or a git-ignored `.env`. (The old password was scrubbed from git history, but it was pushed once, so it must be rotated.) | review of `application.properties` |
 | A3 | Stolen database dump exposes passwords | BCrypt hashes (strength 12), no plain text stored | `signupStoresBcryptHashNotPlainPassword` |
 | A4 | Signing up as ADMIN by sending `role=ADMIN` | `SignupForm` has no role field; the service always creates `USER` | `signupCannotMassAssignAdminRole` |
 | A5 | Cross-site request forgery on signup, login or logout | CSRF protection on for every POST; logout is POST-only | `signupWithoutCsrfTokenIsForbidden`, `loginWithoutCsrfTokenIsForbidden`, `loggedInSessionReachesHomeAndLogoutEndsIt`, `formsContainCsrfToken` |
@@ -45,7 +45,7 @@ form field or URL.
 | T11 | An admin quietly reads private files | Admins may manage documents but not view or download them unless shared | `DocumentAccessTest.adminCanManageButNotReadUnsharedContents` |
 | T12 | A new upload is visible to others before it is shared | Uploads have no shares; only the owner passes the check | `DocumentAccessTest.newUploadIsPrivateToItsOwner`, `DocumentHttpTest.uploadIsPrivateAndListsOnlyShowWhatIsYours` |
 | T13 | Another site tricks a signed-in owner's browser into revoking or deleting | CSRF token required on every POST (Spring Security) | `DocumentHttpTest.ownerPostWithoutCsrfTokenIsRefusedAndShareStaysInPlace` |
-| T14 | Path or header injection through the uploaded file name | `FileNames.sanitize` strips paths and control characters; Content-Disposition is RFC 6266 encoded | none yet |
+| T14 | Path or header injection through the uploaded file name | `FileNames.sanitize` strips paths and control characters; Content-Disposition is RFC 6266 encoded | `FileNamesTest` (all five tests) |
 
 Checking the tests themselves: with the owner check in `requireAccess`
 replaced by `if (true)`, 18 of the 25 document tests fail, so they do test the
