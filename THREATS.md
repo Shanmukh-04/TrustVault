@@ -19,8 +19,14 @@ Accounts and login (A), then document access and revoke (T). Audit-trail threats
 | A10 | Duplicate accounts via case or spaces in email, or a signup race | Emails are normalised; unique index on `users.email` catches the race | `signupNormalisesEmailAndRejectsDuplicates` |
 | A11 | Password truncated by BCrypt's 72-byte limit (two long passwords act the same) | Passwords over 72 bytes are rejected, not cut | `signupRejectsShortOrMismatchedOrOverlongPasswords` |
 | A12 | Clickjacking | `X-Frame-Options: DENY` and CSP `frame-ancestors 'none'` | `securityHeadersAreSent` |
+| A13 | Guessing one account's password online | After 5 wrong passwords for an email in 15 minutes, further tries for that email are refused before the password is checked (`LoginAttemptLimiter`, `LoginThrottle`), and each refusal is audited as `LOGIN_FAILED` / `LOCKED`. Unknown emails lock the same way, so a lock says nothing about whether the account exists | `LoginThrottleHttpTest` (3 tests), `LoginAttemptLimiterTest` (3 tests) |
 
-Known gaps: no rate limiting or lockout on login attempts yet, and no password reset.
+Known gaps:
+- No password reset.
+- The lockout is per email, so anyone can lock a known email out for 15 minutes by typing wrong passwords. That is the price of not letting guesses through; it does not let them in.
+- No per-IP limit, so trying one common password against many emails (spraying) is only slowed by BCrypt. Behind the host's proxies the client IP comes from `X-Forwarded-For`, which the client can forge, so an IP limit would be easy to dodge.
+- The lock counts are kept in memory: a restart clears them, and they are not shared if the app ever runs on more than one instance.
+- Signup says when an email is already registered. Login does not (A9), but signup does, so registered emails can still be found that way.
 
 ## Document access and revoke (T)
 
@@ -45,7 +51,9 @@ form field or URL.
 | T11 | An admin quietly reads private files | Admins may manage documents but not view or download them unless shared | `DocumentAccessTest.adminCanManageButNotReadUnsharedContents` |
 | T12 | A new upload is visible to others before it is shared | Uploads have no shares; only the owner passes the check | `DocumentAccessTest.newUploadIsPrivateToItsOwner`, `DocumentHttpTest.uploadIsPrivateAndListsOnlyShowWhatIsYours` |
 | T13 | Another site tricks a signed-in owner's browser into revoking or deleting | CSRF token required on every POST (Spring Security) | `DocumentHttpTest.ownerPostWithoutCsrfTokenIsRefusedAndShareStaysInPlace` |
-| T14 | Path or header injection through the uploaded file name | `FileNames.sanitize` strips paths and control characters; Content-Disposition is RFC 6266 encoded | `FileNamesTest` (all five tests) |
+| T14 | Path or header injection through the uploaded file name | `FileNames.sanitize` strips paths and control characters; Content-Disposition is RFC 6266 encoded | `FileNamesTest` |
+| T15 | Upload an HTML page that claims to be `image/png` or `application/pdf` so it is shown inline | The claimed type is only kept for an inline type when the file's first bytes match it (`FileNames.checkedContentType`); otherwise it is stored as `application/octet-stream` and is download-only | `FileNamesTest.htmlClaimingToBeAnImageOrPdfBecomesDownloadOnly`, `DocumentHttpTest.htmlRenamedToPngIsStoredAsDownloadOnly` |
+| T16 | Send a malformed content type so every later view or download of the file fails | Only a clean `type/subtype` is stored; anything else becomes `application/octet-stream` | `FileNamesTest.contentTypeWithJunkAfterTheSubtypeIsNotStored` |
 
 Checking the tests themselves: with the owner check in `requireAccess`
 replaced by `if (true)`, 18 of the 25 document tests fail, so they do test the
@@ -56,6 +64,11 @@ check rather than pass by accident.
 - Revoke stops future access. A user who was allowed to download a file before
   the revoke may still have their own copy.
 - Sharing by email tells the owner whether an account with that email exists.
+- PDFs are shown inline without the CSP `sandbox` flag, because browsers refuse to
+  render a PDF in a sandbox. Any script inside a PDF runs in the browser's PDF viewer,
+  which keeps it away from the app's pages and cookies.
+- Uploads are read into memory (up to 10 MB each). Many large uploads at once could
+  use up the free host's memory.
 
 ## Audit trail (L): G5, complete and tamper-evident
 Code: `src/main/java/com/trustvault/audit/`, migration `src/main/resources/db/migration/mysql/V2026.12.05.1__create_audit_log.sql`.
@@ -78,3 +91,4 @@ Tests: `AuditLogMySqlTest` (real MySQL 8.4 via Testcontainers, needs Docker) and
 Known limits (stated honestly):
 - `TRUNCATE` and `DROP` skip row triggers. The app's DB user in production should not have `DROP` (which `TRUNCATE` needs) or `TRIGGER`; schema changes run with a separate migration user. If both the database and `AUDIT_HMAC_KEY` are compromised, an attacker could rewrite the whole chain; keeping the key outside the database is what makes that two separate breaches.
 - Timestamps come from the app server clock, not a trusted time source.
+- `client_ip` is read from `X-Forwarded-For` (the host terminates HTTPS at its proxies), and a client can put any value at the front of that header. Treat it as a hint, not evidence.
