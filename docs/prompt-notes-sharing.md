@@ -14,7 +14,7 @@ one service, 404 for documents the user cannot see.
 
 **What the AI produced:** `DocumentAccessService` with three actions: VIEW,
 DOWNLOAD and a single MANAGE for share, revoke and delete
-([ddccd0e](https://github.com/Shanmukh-04/TrustVault/commit/ddccd0e)).
+([6bed8e2](https://github.com/Shanmukh-04/TrustVault/commit/6bed8e2)).
 
 **What was wrong:** with one MANAGE action, a refused attempt could only be
 logged as "tried to manage". The audit trail must say exactly what was tried,
@@ -22,12 +22,12 @@ so a denied share and a denied delete were indistinguishable.
 
 **What I did:** split MANAGE into SHARE, REVOKE and DELETE, with
 `isManagement()` for the owner/admin rule
-([0dbb625](https://github.com/Shanmukh-04/TrustVault/commit/0dbb625)).
+([14bbc23](https://github.com/Shanmukh-04/TrustVault/commit/14bbc23)).
 
 ## 2026-12-05: Audit event for denials did not fit the audit log
 
 **What the AI produced:** a `DocumentAuditEvent` with an `ACCESS_DENIED` type,
-no outcome field and no document owner id ([8ffd4c7](https://github.com/Shanmukh-04/TrustVault/commit/8ffd4c7)).
+no outcome field and no document owner id ([73e8f49](https://github.com/Shanmukh-04/TrustVault/commit/73e8f49)).
 
 **What was wrong:** the audit log shows an owner the rows for documents they
 own. A denial with no owner id would never appear on the owner's page, so the
@@ -37,9 +37,9 @@ which action was attempted, and did not match the audit module's actions.
 **What I did:** the event now carries action, outcome (SUCCESS or DENIED),
 actor, document, document owner and target user, matching the audit module.
 The denial exceptions carry the owner id when the document exists
-([0dbb625](https://github.com/Shanmukh-04/TrustVault/commit/0dbb625)). A test checks a refused download is recorded with the
+([14bbc23](https://github.com/Shanmukh-04/TrustVault/commit/14bbc23)). A test checks a refused download is recorded with the
 owner's id (`DocumentHttpTest.deniedAttemptIsRecordedForTheOwnersTrail`,
-[f1a4023](https://github.com/Shanmukh-04/TrustVault/commit/f1a4023)).
+[fc183c2](https://github.com/Shanmukh-04/TrustVault/commit/fc183c2)).
 
 ## 2026-12-05: Sharing lowercased the email before looking the user up
 
@@ -51,13 +51,13 @@ with a user who signed up as `Asha@Example.com` would fail with "no user"
 even though they exist.
 
 **What I did:** removed the lowercasing before committing; the email is only
-trimmed ([8ffd4c7](https://github.com/Shanmukh-04/TrustVault/commit/8ffd4c7)). Email case should be normalised once, at
+trimmed ([73e8f49](https://github.com/Shanmukh-04/TrustVault/commit/73e8f49)). Email case should be normalised once, at
 signup and login, not guessed at here.
 
 ## 2026-12-05: Making sure the authorisation tests can actually fail
 
 **What the AI produced:** 25 passing tests for the sharing rules
-([d10a4a6](https://github.com/Shanmukh-04/TrustVault/commit/d10a4a6), [f1a4023](https://github.com/Shanmukh-04/TrustVault/commit/f1a4023)).
+([87d665d](https://github.com/Shanmukh-04/TrustVault/commit/87d665d), [fc183c2](https://github.com/Shanmukh-04/TrustVault/commit/fc183c2)).
 
 **What was wrong (risk):** tests that pass the first time may not test
 anything. A common mistake is wrapping each test in one transaction, which
