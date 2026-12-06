@@ -4,7 +4,7 @@ A secure document-sharing system: private by default, shared per user at *view* 
 
 **Live app:** https://trustvault-ryal.onrender.com (free Render instance: the first request after 15 idle minutes can take up to two minutes while it wakes).
 
-Sections: run it locally, configuration, accounts and sessions, documents and sharing, audit log, migrations, deploying for free. Threats and the tests that prove each defence are in [THREATS.md](THREATS.md).
+Sections: run it locally, configuration, accounts and sessions, documents and sharing, audit log, migrations, deploying for free. Threats and the tests that prove each defence are in [THREATS.md](THREATS.md). A five-minute walkthrough of every flow and gate is in [docs/DEMO.md](docs/DEMO.md).
 
 ## Run it locally
 
@@ -18,7 +18,7 @@ Requirements: Java 21 and a MySQL 8 database.
    ```
 2. Copy `.env.example` to `.env` (git-ignored) and fill it in, or export the same variables in your shell.
 3. Start the app: `./mvnw spring-boot:run` and open http://localhost:8080 (it redirects to `/login`).
-4. Run the tests: `./mvnw test`. They use an in-memory H2 database, so no MySQL or secrets are needed.
+4. Run the tests: `./mvnw test`. They use an in-memory H2 database, so no MySQL or secrets are needed. With Docker running, `AuditLogMySqlTest` also checks the audit triggers on a real MySQL 8.4 (it is skipped without Docker). GitHub Actions (`.github/workflows/ci.yml`) runs the whole suite, MySQL included, on every push.
 
 ## Configuration (environment variables)
 
@@ -184,7 +184,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP, REFERENCES, TR
 - `Communications link failure`: the security group does not allow port 3306, or public access is off.
 - Out of memory: the Dockerfile already caps the heap for 512 MB; check no one removed `JAVA_TOOL_OPTIONS`.
 
-Before the repo goes public: the MySQL password in the first commit's history is an old local one. It must not be reused anywhere.
+An old local MySQL password was committed early on. It has been removed from the git history, but it was pushed once, so it must never be reused anywhere.
 
 ### Making an admin
 
