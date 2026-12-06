@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<!-- Shown for every error that reaches /error, instead of Spring Boot's default page. -->
+<head th:replace="~{fragments/layout :: head(${title})}"></head>
+<body>
+<th:block sec:authorize="isAuthenticated()"><header th:replace="~{fragments/layout :: navbar('')}"></header></th:block>
+<main id="main" class="page">
+    <div class="card error-card">
+        <div class="card-body">
+            <div class="error-code" th:text="${status}">500</div>
+            <h1 th:text="${title}">Error</h1>
+            <p class="muted" th:text="${message}">Message</p>
+            <a class="btn" th:if="${expired}" th:href="@{/login}">Sign in again</a>
+            <a class="btn" th:unless="${expired}" th:href="@{/}">Go to TrustVault</a>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
