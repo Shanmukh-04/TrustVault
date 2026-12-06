@@ -133,6 +133,17 @@ class DocumentHttpTest {
     }
 
     @Test
+    void htmlRenamedToPngIsStoredAsDownloadOnly() throws Exception {
+        Long fake = documents.upload(owner.getId(),
+                new MockMultipartFile("file", "cat.png", "image/png", "<script>alert(1)</script>".getBytes())).getId();
+        mvc.perform(get("/documents/{id}/view", fake).with(user(as(owner))))
+                .andExpect(status().isUnsupportedMediaType());
+        mvc.perform(get("/documents/{id}/download", fake).with(user(as(owner))))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "application/octet-stream"));
+    }
+
+    @Test
     void uploadIsPrivateAndListsOnlyShowWhatIsYours() throws Exception {
         mvc.perform(multipart("/documents").with(csrf())
                 .file(new MockMultipartFile("file", "mine.txt", "text/plain", "x".getBytes()))

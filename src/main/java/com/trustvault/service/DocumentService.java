@@ -67,7 +67,7 @@ public class DocumentService {
             throw new InvalidUploadException("Could not read the uploaded file.");
         }
         String fileName = FileNames.sanitize(file.getOriginalFilename());
-        String contentType = FileNames.normaliseContentType(file.getContentType());
+        String contentType = FileNames.checkedContentType(file.getContentType(), data);
 
         Document document = documents.save(new Document(owner, fileName, contentType, data.length, sha256(data)));
         contents.save(new DocumentContent(document.getId(), data));

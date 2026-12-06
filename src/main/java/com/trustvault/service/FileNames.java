@@ -39,6 +39,43 @@ public final class FileNames {
         return base.length() > 150 ? "application/octet-stream" : base;
     }
 
+    /**
+     * The type to store for an upload. The browser's claim is only kept for an inline-safe
+     * type when the first bytes really look like that type; otherwise the file is stored as
+     * application/octet-stream and can only be downloaded, never shown inline. This stops,
+     * for example, an HTML page renamed to .png from ever being rendered by the browser.
+     */
+    public static String checkedContentType(String declared, byte[] data) {
+        String type = normaliseContentType(declared);
+        if (!isInlineSafe(type) || type.equals("text/plain")) {
+            return type; // download-only types and plain text (always sandboxed) need no check
+        }
+        return startsLike(type, data) ? type : "application/octet-stream";
+    }
+
+    private static boolean startsLike(String type, byte[] d) {
+        return switch (type) {
+            case "application/pdf" -> startsWith(d, 0, "%PDF-".getBytes());
+            case "image/png" -> startsWith(d, 0, new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'});
+            case "image/jpeg" -> startsWith(d, 0, new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff});
+            case "image/gif" -> startsWith(d, 0, "GIF87a".getBytes()) || startsWith(d, 0, "GIF89a".getBytes());
+            case "image/webp" -> startsWith(d, 0, "RIFF".getBytes()) && startsWith(d, 8, "WEBP".getBytes());
+            default -> false;
+        };
+    }
+
+    private static boolean startsWith(byte[] data, int offset, byte[] magic) {
+        if (data == null || data.length < offset + magic.length) {
+            return false;
+        }
+        for (int i = 0; i < magic.length; i++) {
+            if (data[offset + i] != magic[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static boolean isInlineSafe(String contentType) {
         return INLINE_SAFE.contains(contentType);
     }

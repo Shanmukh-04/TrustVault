@@ -38,4 +38,21 @@ class FileNamesTest {
         assertThat(FileNames.normaliseContentType("not a type")).isEqualTo("application/octet-stream");
         assertThat(FileNames.normaliseContentType(null)).isEqualTo("application/octet-stream");
     }
+
+    @Test
+    void inlineTypeIsKeptOnlyWhenTheBytesMatch() {
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0};
+        assertThat(FileNames.checkedContentType("image/png", png)).isEqualTo("image/png");
+        assertThat(FileNames.checkedContentType("application/pdf", "%PDF-1.7 ...".getBytes())).isEqualTo("application/pdf");
+        assertThat(FileNames.checkedContentType("text/plain", "hello".getBytes())).isEqualTo("text/plain");
+    }
+
+    @Test
+    void htmlClaimingToBeAnImageOrPdfBecomesDownloadOnly() {
+        byte[] html = "<html><script>alert(1)</script>".getBytes();
+        assertThat(FileNames.checkedContentType("image/png", html)).isEqualTo("application/octet-stream");
+        assertThat(FileNames.checkedContentType("application/pdf", html)).isEqualTo("application/octet-stream");
+        assertThat(FileNames.checkedContentType("image/gif", new byte[0])).isEqualTo("application/octet-stream");
+        assertThat(FileNames.isInlineSafe(FileNames.checkedContentType("image/jpeg", html))).isFalse();
+    }
 }
