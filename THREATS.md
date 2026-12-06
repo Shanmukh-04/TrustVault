@@ -73,6 +73,7 @@ Tests: `AuditLogMySqlTest` (real MySQL 8.4 via Testcontainers, needs Docker) and
 | L8 | Logins not recorded | `AuthenticationAuditListener` writes one row per Spring Security success or failure event; failed logins store only the typed email, never the password | `loginSuccessAndFailureEachWriteOneRowWithoutThePassword` |
 | L9 | Read someone else's audit trail by naming their document id | Owners only get rows where `document_owner_id` is their own id; a `documentId` filter is added on top of that, never instead of it. Admins see all. | `ownerSeesOnlyRowsAboutTheirOwnDocuments`, `adminSeesEverything`, `auditPageRequiresLoginAndHidesOtherOwnersRows` |
 | L10 | Shift text between fields so two different rows hash the same | Fields are serialised as `length:value|`, so boundaries cannot move | `AuditHasherTest.fieldBoundariesCannotBeShiftedToForgeACollision` |
+| L11 | Guess another user's document link and leave no trace | Every 404/403 from the document pages is recorded as a DENIED row for the guesser, with the real owner's id so the owner sees it; a revoked user's next attempt is recorded the same way | `GuessedLinkAuditTest` (all four tests) |
 
 Known limits (stated honestly):
 - `TRUNCATE` and `DROP` skip row triggers. The app's DB user in production should not have `DROP` (which `TRUNCATE` needs) or `TRIGGER`; schema changes run with a separate migration user. If both the database and `AUDIT_HMAC_KEY` are compromised, an attacker could rewrite the whole chain; keeping the key outside the database is what makes that two separate breaches.
