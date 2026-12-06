@@ -10,6 +10,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.WebAttributes;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
@@ -68,7 +70,11 @@ public class SecurityConfig {
             // Thymeleaf adds the hidden _csrf field to every th:action form automatically.
 
             // API calls without a session get a plain 401 instead of a redirect to the login page.
-            .exceptionHandling(ex -> ex.authenticationEntryPoint(entryPoint()))
+            // Denials (including a stale or missing CSRF token) keep their 403 status, but the
+            // exception is kept on the request so the error page can explain an expired session.
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint(entryPoint())
+                .accessDeniedHandler(accessDeniedHandler()))
 
             .headers(headers -> headers
                 .frameOptions(frame -> frame.deny())
@@ -78,6 +84,13 @@ public class SecurityConfig {
                         + "form-action 'self'; frame-ancestors 'none'")));
 
         return http.build();
+    }
+
+    private static AccessDeniedHandler accessDeniedHandler() {
+        return (request, response, denied) -> {
+            request.setAttribute(WebAttributes.ACCESS_DENIED_403, denied);
+            response.sendError(HttpStatus.FORBIDDEN.value());
+        };
     }
 
     /** Pages redirect to /login; anything under /api/ gets 401 so scripts see a clear failure. */
