@@ -9,6 +9,7 @@
         <p class="lead">Log in to your secure document vault.</p>
 
         <div class="alert alert-error" role="alert" th:if="${param.error}">Invalid email or password.</div>
+        <div class="alert alert-error" role="alert" th:if="${param.locked}">Too many failed attempts for this account. Wait 15 minutes and try again.</div>
         <div class="alert alert-success" role="status" th:if="${param.logout}">You have been logged out.</div>
         <div class="alert alert-success" role="status" th:if="${param.registered}">Account created. You can log in now.</div>
 
