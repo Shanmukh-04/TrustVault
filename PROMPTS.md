@@ -32,8 +32,8 @@ I also added an `isManagement()` method so that the owner/admin authorization ru
 
 Related commits:
 
-* Initial implementation: `ddccd0e`
-* Corrected implementation: `0dbb625`
+* Initial implementation: [`6bed8e2`](https://github.com/Shanmukh-04/TrustVault/commit/6bed8e2)
+* Corrected implementation: [`14bbc23`](https://github.com/Shanmukh-04/TrustVault/commit/14bbc23)
 
 ## 2. Recording Denied Access Attempts in the Correct Audit History
 
@@ -62,10 +62,10 @@ To check the change, I added a test named `DocumentHttpTest.deniedAttemptIsRecor
 
 Related commits:
 
-* Initial implementation: `8ffd4c7`
-* Corrected implementation: `0dbb625`
+* Initial implementation: [`73e8f49`](https://github.com/Shanmukh-04/TrustVault/commit/73e8f49)
+* Corrected implementation: [`14bbc23`](https://github.com/Shanmukh-04/TrustVault/commit/14bbc23)
 * Test: `DocumentHttpTest.deniedAttemptIsRecordedForTheOwnersTrail`
-* Test commit: `f1a4023`
+* Test commit: [`fc183c2`](https://github.com/Shanmukh-04/TrustVault/commit/fc183c2)
 
 ## 3. Handling Email Addresses Consistently During Sharing
 
@@ -81,7 +81,7 @@ I removed the unnecessary lowercase conversion from the sharing service and kept
 
 The important point I took from this was that email normalization should be handled consistently during registration and login, rather than differently in individual services.
 
-Related commit: `8ffd4c7`
+Related commit: [`73e8f49`](https://github.com/Shanmukh-04/TrustVault/commit/73e8f49)
 
 ## 4. Checking Whether Authorization Tests Actually Catch Security Problems
 
@@ -103,8 +103,8 @@ I also checked that the tests were not wrapped in a test-wide transaction. This 
 
 Related commits:
 
-* Initial test implementation: `d10a4a6`
-* Additional tests: `f1a4023`
+* Initial test implementation: [`87d665d`](https://github.com/Shanmukh-04/TrustVault/commit/87d665d)
+* Additional tests: [`fc183c2`](https://github.com/Shanmukh-04/TrustVault/commit/fc183c2)
 * Result of deliberately weakening authorization: 18 tests failed.
 
 ## 5. What I Learned From These Corrections
@@ -144,7 +144,7 @@ The problem was related to MySQL binary logging. The hosted database enables bin
 
 I kept the test user as a non-root user so that the tests would be closer to the production setup. The correction was to configure `log_bin_trust_function_creators=1` and document this setting in the README as a deployment requirement.
 
-Related commit: `a941b22`
+Related commit: [`89831e0`](https://github.com/Shanmukh-04/TrustVault/commit/89831e0)
 
 ## 8. AuditService Prevented the Application From Starting
 
@@ -162,7 +162,7 @@ I checked the constructor setup and removed the unnecessary second constructor, 
 
 This reminded me that code can look reasonable in isolation but still fail when Spring tries to create and inject the required beans.
 
-Related commit: `a941b22`
+Related commit: [`89831e0`](https://github.com/Shanmukh-04/TrustVault/commit/89831e0)
 
 ## 9. Why Plain SHA-256 Was Not Enough for the Audit Log
 
@@ -174,7 +174,7 @@ I changed the implementation to use HMAC-SHA256 instead. The HMAC key is kept in
 
 This was an important distinction: a normal hash does not provide the same protection as a keyed hash when someone can edit the underlying records.
 
-Related commit: `77d7739`
+Related commit: [`c0ad0e0`](https://github.com/Shanmukh-04/TrustVault/commit/c0ad0e0)
 
 ## 10. Why AUTO_INCREMENT Gaps Should Not Be Treated as Deleted Audit Records
 
@@ -188,7 +188,7 @@ I changed the design to use a separate `seq` value. This sequence is obtained fr
 
 This makes the audit sequence independent of the gaps that can occur in normal `AUTO_INCREMENT` behavior.
 
-Related commit: `8ea0598`
+Related commit: [`05131b8`](https://github.com/Shanmukh-04/TrustVault/commit/05131b8)
 
 ## 11. Detecting Deletion of the Newest Audit Records
 
@@ -204,8 +204,8 @@ I added a test named `deletingTheNewestRowIsDetected` to check this behavior.
 
 Related commits:
 
-* `8ea0598`
-* `77d7739`
+* [`05131b8`](https://github.com/Shanmukh-04/TrustVault/commit/05131b8)
+* [`c0ad0e0`](https://github.com/Shanmukh-04/TrustVault/commit/c0ad0e0)
 
 ## 12. Documents Migration Failed on a Fresh Database
 
@@ -221,7 +221,7 @@ The application could work with a database that already had the users table, but
 
 I fixed the migration order by adding a migration that creates the `users` table first. This ensures that the required table exists before the documents migration tries to create its foreign keys.
 
-Related commit: `cc7f84b`
+Related commit: [`cc7f84b`](https://github.com/Shanmukh-04/TrustVault/commit/cc7f84b)
 
 ## 13. Test Configuration Was Replacing the Main Configuration
 
@@ -237,7 +237,7 @@ The issue was not with the migration scripts themselves. It was caused by the te
 
 I corrected this by repeating the necessary settings in the test properties file so that the test environment used the intended migration configuration.
 
-Related commit: `f379a60`
+Related commit: [`f379a60`](https://github.com/Shanmukh-04/TrustVault/commit/f379a60)
 
 ## Final Note
 
