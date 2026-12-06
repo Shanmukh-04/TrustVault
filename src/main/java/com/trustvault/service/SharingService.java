@@ -6,6 +6,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.trustvault.account.EmailNormalizer;
 import com.trustvault.entity.Document;
 import com.trustvault.entity.DocumentAction;
 import com.trustvault.entity.Share;
@@ -44,7 +45,8 @@ public class SharingService {
         if (permission == null) {
             throw new InvalidShareException("Choose view or download.");
         }
-        String email = granteeEmail == null ? "" : granteeEmail.strip();
+        // Same canonical form as signup and login, so "Bob@X.com " finds bob@x.com.
+        String email = EmailNormalizer.normalize(granteeEmail);
         User grantee = users.findByEmail(email)
                 .orElseThrow(() -> new InvalidShareException("No user with that email."));
         if (document.isOwnedBy(grantee.getId())) {

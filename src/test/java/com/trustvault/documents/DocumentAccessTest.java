@@ -117,6 +117,13 @@ class DocumentAccessTest {
                 .isInstanceOf(DocumentForbiddenException.class);
     }
 
+    @Test
+    void sharingFindsTheUserWhateverCaseOrSpacesTheOwnerTypes() {
+        String typed = "  " + stranger.getEmail().toUpperCase() + " ";
+        sharing.share(docId, owner.getId(), typed, SharePermission.VIEW);
+        assertThat(documents.openForView(docId, stranger.getId()).data()).isNotEmpty();
+    }
+
     // ---- G4: owner-only control ---------------------------------------------
 
     @Test
