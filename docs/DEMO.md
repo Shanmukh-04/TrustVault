@@ -1,9 +1,8 @@
 # Demo script (about 5 minutes)
 
 A walkthrough that shows every flow and every gate on the live app,
-https://trustvault-ryal.onrender.com. Open the URL a couple of minutes before
-starting: the free host sleeps after 15 idle minutes and takes up to two
-minutes to wake.
+https://p01--trustvault--py5w4jk4k72j.code.run. The free host does not sleep, so it
+should answer straight away.
 
 You need two browsers (or one normal and one private window) so two people are
 signed in at once. Call them **Alice** (owner) and **Bob** (the other user).

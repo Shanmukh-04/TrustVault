@@ -2,7 +2,7 @@
 
 A secure document-sharing system: private by default, shared per user at *view* or *download* level, revocable instantly, with an append-only audit trail. Spring Boot 4.2, Java 21, Spring Security, JPA, MySQL, Thymeleaf.
 
-**Live app:** https://trustvault-ryal.onrender.com (free Render instance: the first request after 15 idle minutes can take up to two minutes while it wakes).
+**Live app:** https://p01--trustvault--py5w4jk4k72j.code.run (free Northflank Developer Sandbox instance; it does not sleep).
 
 Sections: run it locally, configuration, accounts and sessions, documents and sharing, audit log, migrations, deploying for free. Threats and the tests that prove each defence are in [THREATS.md](THREATS.md). A five-minute walkthrough of every flow and gate is in [docs/DEMO.md](docs/DEMO.md).
 
