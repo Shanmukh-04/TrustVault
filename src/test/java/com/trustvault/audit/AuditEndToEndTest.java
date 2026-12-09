@@ -29,7 +29,7 @@ import com.trustvault.service.SharingService;
  * G5 end to end: real services and real HTTP requests, then read the audit table.
  * Every action must leave exactly one row, in order, with the right actor and document.
  */
-@SpringBootTest(properties = "trustvault.audit.hmac-key=test-hmac-key")
+@SpringBootTest
 @AutoConfigureMockMvc
 class AuditEndToEndTest {
 

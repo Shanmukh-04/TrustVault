@@ -33,7 +33,7 @@ import com.trustvault.service.SharingService;
  * request gets the designed status code, changes nothing, and leaves exactly
  * one DENIED row in the audit log attributed to the guesser and visible to the owner.
  */
-@SpringBootTest(properties = "trustvault.audit.hmac-key=test-hmac-key")
+@SpringBootTest
 @AutoConfigureMockMvc
 class GuessedLinkAuditTest {
 
