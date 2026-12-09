@@ -137,21 +137,21 @@ Checked on an empty MySQL 8.4: all three migrations apply and the app starts.
 
 ## Deploying for free
 
-**App: [Northflank](https://northflank.com) Developer Sandbox** (free project: up to 2 services and 1 addon; builds the `Dockerfile` from a private GitHub repo, HTTPS included). Northflank asks for a payment method at signup even on the free plan. Unlike Render's free tier, the service does not sleep, but the smallest free plan has only a fraction of a CPU, so a fresh start of the app takes a few minutes.
+**App: [Render](https://render.com) free web service** (Docker, deploys from a private GitHub repo, HTTPS included). It sleeps after 15 minutes without traffic and takes about a minute to wake, so open the URL once before a demo.
 
-**Database: a real MySQL 8.** The audit log depends on MySQL triggers, so TiDB Cloud does not work (it has no triggers), and Aiven's free MySQL plan is closed to new services. The recommended free option is **Amazon RDS for MySQL on the AWS Free plan** (db.t4g.micro, free for up to 6 months). Northflank's own MySQL addon is not used: the audit triggers need `log_bin_trust_function_creators=1`, and Northflank's docs show no way to set it.
+**Database: a real MySQL 8.** The audit log depends on MySQL triggers, so TiDB Cloud does not work (it has no triggers), and Aiven's free MySQL plan is closed to new services. The recommended free option is **Amazon RDS for MySQL on the AWS Free plan** (db.t4g.micro, free for up to 6 months).
 
-Nothing secret goes into the repo. You type every secret into the AWS and Northflank dashboards yourself.
+Nothing secret goes into the repo. You type every secret into the AWS and Render dashboards yourself.
 
 ### 1. Create the MySQL database (AWS RDS)
 
-1. Sign up at aws.amazon.com and choose the **Free plan**. Pick region **Asia Pacific (Singapore)**, close to the app.
+1. Sign up at aws.amazon.com and choose the **Free plan**. Pick region **Asia Pacific (Singapore)** to sit next to the Render app.
 2. **RDS > Parameter groups > Create**: family `mysql8.4`, name `trustvault`. Edit it and set `log_bin_trust_function_creators` = `1`. Without this, Flyway cannot create the audit triggers.
 3. **RDS > Create database**: Standard create, MySQL 8.4, template **Free tier**, instance `db.t4g.micro`, 20 GB storage.
    - Master username: `admin`, and let AWS generate or type a strong password. Keep it in a password manager.
-   - **Public access: Yes** (the app connects over the internet).
+   - **Public access: Yes** (Render connects over the internet).
    - Additional configuration: initial database name `trustvault_db`, DB parameter group `trustvault`, backups on.
-4. Open the new database's **VPC security group > Inbound rules** and allow MySQL/Aurora (port 3306). Free app hosts have no fixed IP, so the source has to be `0.0.0.0/0`; the strong password and TLS (below) protect it.
+4. Open the new database's **VPC security group > Inbound rules** and allow MySQL/Aurora (port 3306). Render free services have no fixed IP, so the source has to be `0.0.0.0/0`; the strong password and TLS (below) protect it.
 5. Copy the **Endpoint** from the Connectivity tab.
 
 Optional, recommended: connect once with any MySQL client as `admin` and create an app user with only the rights it needs:
@@ -160,34 +160,27 @@ CREATE USER 'trustvault'@'%' IDENTIFIED BY '<another strong password>';
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP, REFERENCES, TRIGGER ON trustvault_db.* TO 'trustvault'@'%';
 ```
 
-### 2. Deploy the app on Northflank
+### 2. Deploy the app on Render
 
-1. Sign up at northflank.com, add the required payment method, and create a project on the **Developer Sandbox** (free) plan, region **Asia Pacific** (Singapore) if offered.
-2. **Account settings > Git > GitHub**: install the Northflank GitHub app and allow it the **TrustVault** repo only (the repo can stay private).
-3. **Project > Secret groups > Create**: name `trustvault-secrets`, type **Runtime**, and add:
+1. Sign up at render.com with GitHub and allow Render to read the **TrustVault** repo only (the repo can stay private).
+2. **New > Blueprint**, pick the repo. Render reads `render.yaml` and creates the free `trustvault` service.
+3. When asked for the secret values, enter:
 
    | Key | Value |
    |---|---|
    | `DB_URL` | `jdbc:mysql://<endpoint>:3306/trustvault_db?sslMode=REQUIRED` |
    | `DB_USERNAME` | `trustvault` (or `admin`) |
    | `DB_PASSWORD` | the database password |
-   | `AUDIT_HMAC_KEY` | output of `openssl rand -hex 32`. Save it; never change it. If a database already has audit entries, reuse that database's existing key, or verification of the old entries fails |
-   | `COOKIE_SECURE` | `true` |
+   | `AUDIT_HMAC_KEY` | output of `openssl rand -hex 32`. Save it; never change it |
 
-4. **Project > Create new > Service > Combined service** (build and deploy in one):
-   - Name `trustvault`, repository **TrustVault**, branch `main`.
-   - Build type **Dockerfile**, path `/Dockerfile`, build context `/`.
-   - Networking: port `8080`, protocol **HTTP**, **Publicly expose** on. Northflank gives a URL like `https://p01--trustvault--<id>.code.run`.
-   - Resources: the largest plan the free project allows (the `Dockerfile` caps the heap to 70% of the container's memory, so it fits 512 MB).
-   - Instances: `1` (sessions are kept in memory).
-5. After it is created, open the service's **Health checks** and add a **Readiness** check: HTTP, port 8080, path `/api/health`, initial delay about 180 seconds. A shorter delay restarts the app before Spring Boot finishes starting on a small CPU.
-6. The first start runs the Flyway migrations (skipped if the database is already migrated). When the deploy is running, `<url>/api/health` answers and `/` redirects to the login page.
-7. Every push to `main` rebuilds and redeploys automatically (CI build rule on `main`, the default).
+   `COOKIE_SECURE=true` is already set by the blueprint.
+4. Render builds the Docker image and starts it. The first start runs the Flyway migrations. When the deploy is live, `https://<name>.onrender.com/api/health` answers and `/` redirects to the login page.
+5. Every push to `main` redeploys automatically.
 
 ### If something fails
 
 - `Access denied; you need (at least one of) the SUPER privilege(s)` while creating a trigger: the parameter group from step 1.2 is not attached, or the database was not rebooted after attaching it.
-- `Could not resolve placeholder 'AUDIT_HMAC_KEY'`: the variable is missing, or the secret group is not linked to the service.
+- `Could not resolve placeholder 'AUDIT_HMAC_KEY'`: the variable is missing on Render.
 - `Communications link failure`: the security group does not allow port 3306, or public access is off.
 - Out of memory: the Dockerfile already caps the heap for 512 MB; check no one removed `JAVA_TOOL_OPTIONS`.
 
